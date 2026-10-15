@@ -20,7 +20,7 @@ const ceilingBaffles = SIDE_BAYS.map((z) => ({
   position: [0, 4.36, z + 0.95], size: [16.3, 0.24, 0.28],
 }))
 
-function RangeSwitchingArena() {
+function RangeSwitchingArena({ subtitle = 'SWITCHING RANGE' }) {
   return (
     <RangeSurfaces>
       <group name="range-front">
@@ -46,7 +46,7 @@ function RangeSwitchingArena() {
         <Block position={[0, 3.87, -19.23]} size={[16.8, 0.58, 0.12]}
           color="#29372e" receiveShadow={false} />
         <Plaque position={[0, 3.88, -19.1]} width={2.8} height={0.4}
-          title="AIMFORGE" subtitle="SWITCHING RANGE" />
+          title="AIMFORGE" subtitle={subtitle} />
         <Block position={[0, -1.44, -19.24]} size={[16.8, 0.24, 0.18]}
           color="#81906e" metalness={0.28} receiveShadow={false} />
         {[-1, 1].map((side) => (

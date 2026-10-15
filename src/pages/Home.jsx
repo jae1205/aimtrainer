@@ -12,8 +12,8 @@ const COPY = {
     play: '플레이', shop: '상점', shopSubtitle: '장비와 스타일을 준비하세요.', preview: '스킨', soon: '준비 중', selected: '선택됨', modeLabel: '플레이 모드',
     round: '60초 · 입장 가능', ready: '입장 가능',
     setup: '감도 설정', setupDesc: '익숙한 마우스 설정으로 시작하세요.', dpi: '마우스 DPI', sens: '인게임 감도', close: '닫기', confirm: '준비 완료 · 입장',
-    trainingSelect: '훈련 선택', skeet: '스키트', gridshot: '그리드', tracking: '랜덤 트래킹', switching: '동적 스위칭',
-    skeetDescription: '움직이는 타겟을 끝까지 추적하세요.', gridshotDescription: '나타나는 3개의 타겟을 빠르게 처치하세요.', trackingDescription: '랜덤하게 움직이는 공을 최대한 오래 따라가세요.', switchingDescription: '움직이는 타겟의 머리를 한 발로 맞추고 빠르게 전환하세요.',
+    trainingSelect: '훈련 선택', skeet: '스키트', gridshot: '그리드', tracking: '랜덤 트래킹', smoothTracking: '규칙 트래킹', switching: '동적 스위칭', staticSwitching: '정적 스위칭', dynamicClicking: '동적 클리킹', staticClicking: '정적 클리킹',
+    skeetDescription: '움직이는 타겟을 끝까지 추적하세요.', gridshotDescription: '나타나는 3개의 타겟을 빠르게 처치하세요.', trackingDescription: '랜덤하게 움직이는 공을 최대한 오래 따라가세요.', smoothTrackingDescription: '부채꼴로 이동하는 세로 타겟을 따라가세요.', switchingDescription: '움직이는 타겟의 머리를 한 발로 맞추고 빠르게 전환하세요.', staticSwitchingDescription: '고정된 타겟 4개를 한 발씩 맞히고 빠르게 전환하세요.', dynamicClickingDescription: '움직이는 작은 타겟 5개를 정확히 맞히세요.', staticClickingDescription: '고정된 작은 타겟 6개를 빠르게 맞히세요.',
   },
   en: {
     titles: ['FIRING RANGE', 'SCORE MATCH', 'RANKED ARENA'],
@@ -22,8 +22,8 @@ const COPY = {
     play: 'PLAY', shop: 'STORE', shopSubtitle: 'Prepare your gear and style.', preview: 'SKINS', soon: 'Coming soon', selected: 'Selected', modeLabel: 'Game mode',
     round: '60 sec · Ready', ready: 'Ready to play',
     setup: 'SENSITIVITY', setupDesc: 'Start with your familiar mouse settings.', dpi: 'MOUSE DPI', sens: 'IN-GAME SENSITIVITY', close: 'Close', confirm: 'Ready · Enter range',
-    trainingSelect: 'SELECT TRAINING', skeet: 'SKEET', gridshot: 'GRID', tracking: 'RANDOM TRACKING', switching: 'DYNAMIC SWITCHING',
-    skeetDescription: 'Track moving targets through their full path.', gridshotDescription: 'Eliminate three targets as quickly as possible.', trackingDescription: 'Stay on the randomly moving target for as long as possible.', switchingDescription: 'Land one headshot on a moving target, then switch quickly.',
+    trainingSelect: 'SELECT TRAINING', skeet: 'SKEET', gridshot: 'GRID', tracking: 'RANDOM TRACKING', smoothTracking: 'SMOOTH TRACKING', switching: 'DYNAMIC SWITCHING', staticSwitching: 'STATIC SWITCHING', dynamicClicking: 'DYNAMIC CLICKING', staticClicking: 'STATIC CLICKING',
+    skeetDescription: 'Track moving targets through their full path.', gridshotDescription: 'Eliminate three targets as quickly as possible.', trackingDescription: 'Stay on the randomly moving target for as long as possible.', smoothTrackingDescription: 'Follow a tall target across a sweeping arc.', switchingDescription: 'Land one headshot on a moving target, then switch quickly.', staticSwitchingDescription: 'One-shot four stationary targets and switch quickly.', dynamicClickingDescription: 'Hit five small moving targets precisely.', staticClickingDescription: 'Hit six small stationary targets quickly.',
   },
 }
 
@@ -75,7 +75,6 @@ function TrainingSelectModal({ copy, onClose, onSelect }) {
       title: copy.skeet,
       time: '60 SEC',
       description: copy.skeetDescription,
-      icon: <><path d="M7 34c9-18 23-24 34-17"/><circle cx="35" cy="16" r="6"/><path d="m31 12 8 8"/></>,
     },
     {
       id: 'gridshot',
@@ -83,7 +82,6 @@ function TrainingSelectModal({ copy, onClose, onSelect }) {
       title: copy.gridshot,
       time: '60 SEC',
       description: copy.gridshotDescription,
-      icon: <><circle cx="15" cy="15" r="6"/><circle cx="33" cy="15" r="6"/><circle cx="24" cy="33" r="6"/><path d="M15 12v6m-3-3h6M33 12v6m-3-3h6M24 30v6m-3-3h6"/></>,
     },
     {
       id: 'tracking',
@@ -91,26 +89,41 @@ function TrainingSelectModal({ copy, onClose, onSelect }) {
       title: copy.tracking,
       time: '60 SEC',
       description: copy.trackingDescription,
-      icon: <>
-        <path d="M5 37c5-11 10-14 16-10 4 3 7 2 11-5" strokeDasharray="3 3" />
-        <circle cx="34" cy="18" r="7" />
-        <circle cx="34" cy="18" r="2" fill="currentColor" stroke="none" />
-        <path d="M34 6v5m0 14v5M22 18h5m14 0h5" />
-      </>,
+    },
+    {
+      id: 'smoothTracking',
+      code: '04',
+      title: copy.smoothTracking,
+      time: '60 SEC',
+      description: copy.smoothTrackingDescription,
     },
     {
       id: 'switching',
-      code: '04',
+      code: '05',
       title: copy.switching,
       time: '60 SEC',
       description: copy.switchingDescription,
-      icon: <>
-        <circle cx="10" cy="12" r="3.5" fill="currentColor" stroke="none" />
-        <path d="M7 18h6l1 15H6l1-15Z" />
-        <circle cx="37" cy="24" r="3.5" fill="currentColor" stroke="none" />
-        <path d="M34 30h6l1 14h-8l1-14Z" />
-        <path d="M17 13c7 0 11 3 15 8m-5-1 5 1-1-5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </>,
+    },
+    {
+      id: 'staticSwitching',
+      code: '06',
+      title: copy.staticSwitching,
+      time: '60 SEC',
+      description: copy.staticSwitchingDescription,
+    },
+    {
+      id: 'dynamicClicking',
+      code: '07',
+      title: copy.dynamicClicking,
+      time: '60 SEC',
+      description: copy.dynamicClickingDescription,
+    },
+    {
+      id: 'staticClicking',
+      code: '08',
+      title: copy.staticClicking,
+      time: '60 SEC',
+      description: copy.staticClickingDescription,
     },
   ]
 
@@ -128,7 +141,6 @@ function TrainingSelectModal({ copy, onClose, onSelect }) {
       <div className="af-training-grid">
         {trainings.map((training) => <button key={training.id} type="button" onClick={() => onSelect(training.id)}>
           <span className="af-training-code">{training.code}</span>
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{training.icon}</svg>
           <span className="af-training-card-copy"><strong>{training.title}</strong><small>{training.description}</small></span>
           <span className="af-training-time">{training.time}</span>
           <span className="af-training-enter" aria-hidden="true">→</span>

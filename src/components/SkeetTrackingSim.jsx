@@ -104,11 +104,16 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
   const localDpi = readSetup().dpi || 800
   const bg = 'bg-[#0d1512]'
   const isGridshot = trainingMode === 'gridshot'
-  const isTracking = trainingMode === 'tracking'
+  const isSmoothTracking = trainingMode === 'smoothTracking'
+  const isTracking = trainingMode === 'tracking' || isSmoothTracking
   const isSwitching = trainingMode === 'switching'
+  const isStaticSwitching = trainingMode === 'staticSwitching'
+  const isDynamicClicking = trainingMode === 'dynamicClicking'
+  const isStaticClicking = trainingMode === 'staticClicking'
+  const isClicking = isDynamicClicking || isStaticClicking
   const trainingName = lang === 'kr'
-    ? (isGridshot ? '그리드' : isTracking ? '랜덤 트래킹' : isSwitching ? '동적 스위칭' : '스키트')
-    : (isGridshot ? 'Grid' : isTracking ? 'Random Tracking' : isSwitching ? 'Dynamic Switching' : 'Skeet')
+    ? (isGridshot ? '그리드' : isDynamicClicking ? '동적 클리킹' : isStaticClicking ? '정적 클리킹' : isStaticSwitching ? '정적 스위칭' : isSmoothTracking ? '규칙 트래킹' : isTracking ? '랜덤 트래킹' : isSwitching ? '동적 스위칭' : '스키트')
+    : (isGridshot ? 'Grid' : isDynamicClicking ? 'Dynamic Clicking' : isStaticClicking ? 'Static Clicking' : isStaticSwitching ? 'Static Switching' : isSmoothTracking ? 'Smooth Tracking' : isTracking ? 'Random Tracking' : isSwitching ? 'Dynamic Switching' : 'Skeet')
 
   const requestLock = useCallback(() => {
     if (!containerRef.current || isPointerLocked) return
@@ -266,7 +271,7 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
               <div><strong>{finalStats.totalScore.toLocaleString()}</strong><small>/ {SCORE_MAX}</small></div>
             </div>
             <div className="af-result-grid">
-              {(isGridshot ? [
+              {(isGridshot || isClicking || isStaticSwitching ? [
                 { labelKr: '처치 타겟', labelEn: 'Targets', value: String(finalStats.kills), unit: 'HIT' },
                 { labelKr: '명중률', labelEn: 'Accuracy', value: finalStats.accuracy.toFixed(1), unit: '%' },
                 { labelKr: '발사 횟수', labelEn: 'Shots', value: String(finalStats.shots), unit: 'SHOT' },
@@ -347,9 +352,9 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
             onTrackingScore={handleTrackingScore}
             ballSpeed={BALL_SPEED_FIXED}
             ballHP={BALL_HP_FIXED}
-            ballSize={isGridshot ? 0.18 : isTracking ? 0.16 : isSwitching ? 0.13 : BALL_SIZE_FIXED}
+            ballSize={isGridshot ? 0.18 : isClicking ? 0.09 : isStaticSwitching ? 0.16 : isSmoothTracking ? 0.18 : isTracking ? 0.16 : isSwitching ? 0.13 : BALL_SIZE_FIXED}
             ballColor={BALL_COLOR_FIXED}
-            numBalls={isSwitching ? 4 : isGridshot ? 3 : isTracking ? 1 : BALL_COUNT_FIXED}
+            numBalls={isStaticClicking ? 6 : isDynamicClicking ? 5 : isSwitching || isStaticSwitching ? 4 : isGridshot ? 3 : isTracking ? 1 : BALL_COUNT_FIXED}
             arcHeightCfg={ARC_HEIGHT_FIXED}
             statsRef={statsRef}
             onCanvasReady={handleCanvasReady}

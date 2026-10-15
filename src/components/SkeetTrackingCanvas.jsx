@@ -4,6 +4,7 @@ import { PerspectiveCamera } from '@react-three/drei'
 import { getSoundVolume } from '../utils/sounds'
 import GunViewModel from './GunViewModel'
 import RangeFront from './RangeFront'
+import RangeClickingFront from './RangeClickingFront'
 import RangeSwitchingArena from './RangeSwitchingArena'
 import RangeInterior from './RangeInterior'
 import RangeStaticBatch from './RangeStaticBatch'
@@ -11,8 +12,10 @@ import { RangeSurfaces } from './RangeDetails'
 import AimController from './AimController'
 import { createAimState, HIP_FOV } from '../utils/aim'
 import { createTrackingTarget, stepTrackingTarget } from '../utils/trackingTarget'
+import { createSmoothTrackingTarget, stepSmoothTrackingTarget } from '../utils/smoothTrackingTarget'
+import { createClickingTarget, stepClickingTarget, CLICKING_WINDOW } from '../utils/clickingTargets'
 import { rayHitsSphere } from '../utils/targetHit'
-import { createSwitchingTarget, stepSwitchingTarget, registerSwitchingHit, SWITCHING_HITS_TO_KILL, SWITCHING_RESPAWN_DELAY } from '../utils/switchingTarget'
+import { createSwitchingTarget, createStaticSwitchingTarget, stepSwitchingTarget, registerSwitchingHit, SWITCHING_HITS_TO_KILL, SWITCHING_RESPAWN_DELAY } from '../utils/switchingTarget'
 import * as THREE from 'three'
 
 const PLAYER_EYE_Y = 1.25
@@ -48,6 +51,7 @@ const TARGET_WINDOW = {
 const SWITCHING_BODY_RADIUS = 0.11
 const SWITCHING_HEAD_RADIUS = 0.105
 const SWITCHING_HEAD_Y = 0.33
+const SMOOTH_TRACKING_BODY_LENGTH = 0.86
 
 const ROOM_THEME = {
   dark: {
@@ -266,8 +270,13 @@ function Scene({
   onTrackingScore,
 }) {
   const isSwitching = trainingMode === 'switching'
+  const isStaticSwitching = trainingMode === 'staticSwitching'
+  const isSmoothTracking = trainingMode === 'smoothTracking'
+  const isClicking = trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking'
+  const isDynamicClicking = trainingMode === 'dynamicClicking'
+  const usesSwitchingArena = isSwitching || isStaticSwitching || isSmoothTracking
   const room = ROOM_THEME[theme === 'dark' ? 'dark' : 'light']
-  const targetWindow = TARGET_WINDOW
+  const targetWindow = isClicking ? CLICKING_WINDOW : TARGET_WINDOW
   const sideWallHeight = CEIL_Y - FLOOR_Y + SEAM_OVERLAP
   const sideWallCenterY = FLOOR_Y + (CEIL_Y - FLOOR_Y) / 2 - SEAM_OVERLAP / 2
   const barW = Math.max(0.28, ballRadius * 2.6)
@@ -284,14 +293,24 @@ function Scene({
     if (trainingMode === 'gridshot') {
       initialPositions.current = Array.from({ length: NUM_BALLS_MAX }, (_, i) => getGridshotPosition(i))
       targets.current = initialPositions.current.map((position) => ({ position }))
-    } else if (trainingMode === 'tracking') {
-      const target = createTrackingTarget(getWindowBounds(ballRadius))
-      targets.current = [target]
-      initialPositions.current = [[target.x, target.y, TARGET_WINDOW.targetZ]]
-    } else if (trainingMode === 'switching') {
+    } else if (isClicking) {
       targets.current = []
       for (let i = 0; i < numBalls; i++) {
-        targets.current.push(createSwitchingTarget(i, targets.current))
+        targets.current.push(createClickingTarget(isDynamicClicking, targets.current))
+      }
+      initialPositions.current = targets.current.map((target) => [target.x, target.y, CLICKING_WINDOW.targetZ])
+    } else if (trainingMode === 'tracking' || trainingMode === 'smoothTracking') {
+      const target = trainingMode === 'smoothTracking'
+        ? createSmoothTrackingTarget()
+        : createTrackingTarget(getWindowBounds(ballRadius))
+      targets.current = [target]
+      initialPositions.current = [[target.x, target.y, isSmoothTracking ? target.z : TARGET_WINDOW.targetZ]]
+    } else if (isSwitching || isStaticSwitching) {
+      targets.current = []
+      for (let i = 0; i < numBalls; i++) {
+        targets.current.push(isStaticSwitching
+          ? createStaticSwitchingTarget(i, targets.current)
+          : createSwitchingTarget(i, targets.current))
       }
       initialPositions.current = targets.current.map((target) => [target.x, target.y, target.z])
     } else {
@@ -313,6 +332,8 @@ function Scene({
   const headCenter = useRef(new THREE.Vector3())
   const bodyHitBox = useRef(new THREE.Box3())
   const hitPoint = useRef(new THREE.Vector3())
+  const smoothTargetBottom = useRef(new THREE.Vector3())
+  const smoothTargetTop = useRef(new THREE.Vector3())
   const { camera, raycaster } = useThree()
 
   useEffect(() => {
@@ -320,7 +341,7 @@ function Scene({
   }, [active])
 
   useEffect(() => {
-    if (trainingMode !== 'gridshot' && trainingMode !== 'switching') return undefined
+    if (trainingMode !== 'gridshot' && !isSwitching && !isStaticSwitching && !isClicking) return undefined
     const handleShot = (event) => {
       if (event.button !== 0 || !active || !document.pointerLockElement) return
       pendingShots.current++
@@ -338,19 +359,25 @@ function Scene({
       document.removeEventListener('pointerlockchange', handleLockChange)
       pendingShots.current = 0
     }
-  }, [active, onShoot, trainingMode])
+  }, [active, isClicking, isStaticSwitching, isSwitching, onShoot, trainingMode])
 
   const resetBall = useCallback((idx) => {
     const previousTarget = targets.current[idx]
     const nextTarget = trainingMode === 'gridshot'
       // Include the hit target's old position so it cannot respawn in place.
       ? { position: getGridshotPosition(idx, groups.current.slice(0, numBalls)) }
+      : isClicking
+        ? createClickingTarget(isDynamicClicking, targets.current.filter((_, i) => i !== idx), previousTarget)
+      : isStaticSwitching
+        ? createStaticSwitchingTarget(idx, targets.current.filter((_, i) => i !== idx), previousTarget)
       : trainingMode === 'switching'
         ? createSwitchingTarget(idx, targets.current.filter((target, i) => i !== idx && target?.respawnAt === undefined), previousTarget)
         : makeWindowTarget(idx, numBalls, ballRadius, arcHeightCfg)
     const nextPosition = trainingMode === 'gridshot'
       ? nextTarget.position
-      : trainingMode === 'switching'
+      : isClicking
+        ? [nextTarget.x, nextTarget.y, CLICKING_WINDOW.targetZ]
+      : isSwitching || isStaticSwitching
         ? [nextTarget.x, nextTarget.y, nextTarget.z]
         : getWindowTargetPosition(nextTarget, ballRadius)
     const visibleInOpening = trainingMode === 'skeet' && isTargetInOpening(nextPosition, ballRadius, targetWindow)
@@ -386,7 +413,7 @@ function Scene({
       fill.position.x = 0
       fill.material.color.copy(GREEN)
     }
-  }, [arcHeightCfg, ballRadius, camera, numBalls, targetWindow, trainingMode])
+  }, [arcHeightCfg, ballRadius, camera, isClicking, isDynamicClicking, isStaticSwitching, isSwitching, numBalls, targetWindow, trainingMode])
 
   useFrame((_, delta) => {
     if (!active) return
@@ -394,17 +421,28 @@ function Scene({
     const frameDelta = Math.min(delta, 0.05)
     elapsed.current += frameDelta
 
-    if (trainingMode === 'gridshot') {
+    if (trainingMode === 'gridshot' || isClicking || isStaticSwitching) {
+      if (isDynamicClicking) {
+        for (let i = 0; i < numBalls; i++) {
+          const target = targets.current[i]
+          stepClickingTarget(target, frameDelta)
+          groups.current[i]?.position.set(target.x, target.y, CLICKING_WINDOW.targetZ)
+        }
+      }
       if (!document.pointerLockElement || pendingShots.current <= 0) return
       pendingShots.current--
       camera.updateMatrixWorld()
       raycaster.setFromCamera(AIM_POINT, camera)
       let hitIndex = -1
+      let hitDistance = Infinity
       for (let i = 0; i < numBalls; i++) {
         if (spheres.current[i] && groups.current[i] &&
           rayHitsSphere(raycaster.ray, groups.current[i].position, ballRadius)) {
-          hitIndex = i
-          break
+          const distance = camera.position.distanceToSquared(groups.current[i].position)
+          if (distance < hitDistance) {
+            hitDistance = distance
+            hitIndex = i
+          }
         }
       }
       if (statsRef) statsRef.current.activeFrames++
@@ -495,13 +533,14 @@ function Scene({
       return
     }
 
-    if (trainingMode === 'tracking') {
+    if (trainingMode === 'tracking' || trainingMode === 'smoothTracking') {
       const target = targets.current[0]
       const group = groups.current[0]
       if (!target || !group) return
 
-      stepTrackingTarget(target, frameDelta, targetBounds)
-      group.position.set(target.x, target.y, TARGET_WINDOW.targetZ)
+      if (isSmoothTracking) stepSmoothTrackingTarget(target, frameDelta)
+      else stepTrackingTarget(target, frameDelta, targetBounds)
+      group.position.set(target.x, target.y, isSmoothTracking ? target.z : TARGET_WINDOW.targetZ)
       if (!document.pointerLockElement) {
         lastTrackingBeep.current = -Infinity
         return
@@ -511,7 +550,14 @@ function Scene({
       raycaster.setFromCamera(AIM_POINT, camera)
       const sphere = spheres.current[0]
       if (!sphere) return
-      const isHit = rayHitsSphere(raycaster.ray, group.position, ballRadius)
+      let isHit
+      if (isSmoothTracking) {
+        smoothTargetBottom.current.set(target.x, target.y - SMOOTH_TRACKING_BODY_LENGTH / 2, target.z)
+        smoothTargetTop.current.set(target.x, target.y + SMOOTH_TRACKING_BODY_LENGTH / 2, target.z)
+        isHit = raycaster.ray.distanceSqToSegment(smoothTargetBottom.current, smoothTargetTop.current) <= ballRadius * ballRadius
+      } else {
+        isHit = rayHitsSphere(raycaster.ray, group.position, ballRadius)
+      }
       sphere.material.emissiveIntensity = isHit ? 1.25 : 0.6
       if (isHit) {
         if (elapsed.current - lastTrackingBeep.current >= TRACKING_BEEP_INTERVAL) {
@@ -626,15 +672,15 @@ function Scene({
     <>
       <PlayerController sensitivityMultiplier={sensitivity} dpi={dpi} />
       <RangeStaticBatch />
-      <color attach="background" args={[isSwitching ? '#363c3e' : room.background]} />
-      <fog attach="fog" args={[isSwitching ? '#363c3e' : room.fog, isSwitching ? 22 : room.fogNear, isSwitching ? 40 : room.fogFar]} />
-      <ambientLight intensity={isSwitching ? 0.9 : room.ambient} />
-      <hemisphereLight args={isSwitching ? ['#f0f1ee', '#4a5153', 0.8] : [room.hemiSky, room.hemiGround, room.hemiIntensity]} />
+      <color attach="background" args={[usesSwitchingArena ? '#363c3e' : room.background]} />
+      <fog attach="fog" args={[usesSwitchingArena ? '#363c3e' : room.fog, usesSwitchingArena ? 22 : room.fogNear, usesSwitchingArena ? 40 : room.fogFar]} />
+      <ambientLight intensity={usesSwitchingArena ? 0.9 : room.ambient} />
+      <hemisphereLight args={usesSwitchingArena ? ['#f0f1ee', '#4a5153', 0.8] : [room.hemiSky, room.hemiGround, room.hemiIntensity]} />
       <directionalLight
-        castShadow={!isSwitching}
+        castShadow={!usesSwitchingArena}
         position={[-2.5, 5.4, 1]}
-        intensity={isSwitching ? 1.2 : room.keyIntensity}
-        color={isSwitching ? '#f3f4f0' : room.keyLight}
+        intensity={usesSwitchingArena ? 1.2 : room.keyIntensity}
+        color={usesSwitchingArena ? '#f3f4f0' : room.keyLight}
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
         shadow-camera-left={-9}
@@ -646,16 +692,18 @@ function Scene({
         shadow-bias={-0.0001}
         shadow-normalBias={0.025}
       />
-      {!isSwitching && <>
+      {!usesSwitchingArena && <>
         <spotLight position={[0, 4.2, -3.2]} angle={0.58} penumbra={0.8} intensity={room.fillIntensity} color={room.fillLight} distance={15} />
         <pointLight position={[-4.8, 2.7, -9]} intensity={room.rimIntensity} color={room.rimLight} distance={10} />
         <pointLight position={[4.8, 2.7, -9]} intensity={room.fillIntensity * 0.45} color={room.fillLight} distance={10} />
       </>}
 
-      {isSwitching ? <RangeSwitchingArena /> : <>
+      {usesSwitchingArena ? <RangeSwitchingArena subtitle={isSmoothTracking ? 'SMOOTH TRACKING' : isStaticSwitching ? 'STATIC SWITCHING' : 'SWITCHING RANGE'} /> : <>
       <RangeSurfaces>
         <RangeInterior />
-        <RangeFront opening={TARGET_WINDOW} backZ={BACK_Z} floorY={FLOOR_Y} ceilingY={CEIL_Y} wallX={WALL_X} />
+        {isClicking
+          ? <RangeClickingFront opening={CLICKING_WINDOW} backZ={BACK_Z} floorY={FLOOR_Y} ceilingY={CEIL_Y} wallX={WALL_X} />
+          : <RangeFront opening={TARGET_WINDOW} backZ={BACK_Z} floorY={FLOOR_Y} ceilingY={CEIL_Y} wallX={WALL_X} />}
       </RangeSurfaces>
       <mesh receiveShadow position={[-WALL_X, sideWallCenterY, BACK_Z / 2]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[Math.abs(BACK_Z), sideWallHeight]} />
@@ -718,7 +766,9 @@ function Scene({
                 <meshStandardMaterial color="#242b2c" roughness={0.9} />
               </mesh>
             </> : <mesh name="tracking-target" ref={(el) => { spheres.current[i] = el }}>
-              <sphereGeometry args={[ballRadius, 24, 24]} />
+              {isSmoothTracking
+                ? <capsuleGeometry args={[ballRadius, SMOOTH_TRACKING_BODY_LENGTH, 8, 16]} />
+                : <sphereGeometry args={[ballRadius, 24, 24]} />}
               <meshStandardMaterial color={ballColor} emissive={ballColor} emissiveIntensity={0.6} roughness={0.42} metalness={0.24} />
             </mesh>}
 
@@ -767,7 +817,7 @@ function SkeetTrackingCanvas({
   const room = ROOM_THEME[theme === 'dark' ? 'dark' : 'light']
   const shootSignalRef = useRef(0)
   const handleShoot = useCallback(() => { shootSignalRef.current++ }, [])
-  const animatedWeapon = trainingMode === 'gridshot' || trainingMode === 'switching'
+  const animatedWeapon = trainingMode === 'gridshot' || trainingMode === 'switching' || trainingMode === 'staticSwitching' || trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking'
   const aimRef = useRef(createAimState())
 
   return (

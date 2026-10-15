@@ -21,8 +21,12 @@ export function calculateTrainingScore({
   avgTtk = 0,
   trackingPoints = 0,
 }) {
-  if (trainingMode === 'tracking') {
+  if (trainingMode === 'tracking' || trainingMode === 'smoothTracking') {
     return Math.round(Math.max(0, Math.min(SCORE_MAX, trackingPoints)))
+  }
+  if (trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking' || trainingMode === 'staticSwitching') {
+    const targetKills = trainingMode === 'dynamicClicking' ? 65 : trainingMode === 'staticSwitching' ? 100 : 95
+    return Math.round(SCORE_MAX * clamp01(kills / targetKills))
   }
 
   const targets = SCORE_TARGETS[trainingMode] || SCORE_TARGETS.skeet
