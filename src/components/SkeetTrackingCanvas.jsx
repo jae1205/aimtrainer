@@ -1,14 +1,10 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { PerspectiveCamera } from '@react-three/drei'
 import { getSoundVolume } from '../utils/sounds'
 import GunViewModel from './GunViewModel'
-import RangeFront from './RangeFront'
-import RangeClickingFront from './RangeClickingFront'
-import RangeSwitchingArena from './RangeSwitchingArena'
-import RangeInterior from './RangeInterior'
+import RangeArchitecture, { TARGET_WINDOW } from './RangeArchitecture'
+import RangeAntialiasing from './RangeAntialiasing'
 import RangeStaticBatch from './RangeStaticBatch'
-import { RangeSurfaces } from './RangeDetails'
 import AimController from './AimController'
 import { createAimState, HIP_FOV } from '../utils/aim'
 import { createTrackingTarget, stepTrackingTarget } from '../utils/trackingTarget'
@@ -21,7 +17,7 @@ import * as THREE from 'three'
 const PLAYER_EYE_Y = 1.25
 const PLAYER_START_Z = -3
 const PLAYER_START_POSITION = [0, PLAYER_EYE_Y, PLAYER_START_Z]
-const CAMERA_CONFIG = { position: PLAYER_START_POSITION, fov: HIP_FOV, near: 0.05, far: 60 }
+const CAMERA_CONFIG = { position: PLAYER_START_POSITION, rotation: [0, 0, 0, 'YXZ'], fov: HIP_FOV, near: 0.05, far: 32 }
 const PITCH_LIMIT = Math.PI / 2.2
 const NUM_BALLS_MAX = 6
 const BALL_RADIUS = 0.2
@@ -31,74 +27,14 @@ const RENDER_OPTIONS = { antialias: true, precision: 'highp', powerPreference: '
 const AIM_POINT = { x: 0, y: 0 }
 
 
-const WALL_X = 6
-const FLOOR_Y = -2.0
-const CEIL_Y = 4.5
-const BACK_Z = -12
-const SEAM_OVERLAP = 0.36
-const SEAM_COVE_HEIGHT = 0.42
 const TARGET_TRAVEL_MARGIN = 0.95
 const TARGET_STAGGER = 0.16
 const TRACKING_SCORE_PER_SECOND = 1000 / 60
 const TRACKING_BEEP_INTERVAL = 0.14
-const TARGET_WINDOW = {
-  width: 5.2,
-  height: 3.1,
-  centerY: 1.25,
-  frame: 0.12,
-  targetZ: BACK_Z - 0.34,
-}
 const SWITCHING_BODY_RADIUS = 0.11
 const SWITCHING_HEAD_RADIUS = 0.105
 const SWITCHING_HEAD_Y = 0.33
 const SMOOTH_TRACKING_BODY_LENGTH = 0.86
-
-const ROOM_THEME = {
-  dark: {
-    background: '#111c17',
-    fog: '#111c17',
-    backWall: '#34443a',
-    sideWall: '#77766c',
-    floor: '#626257',
-    ceiling: '#383d39',
-    frame: '#77867a',
-    hpTrack: '#101814',
-    fogNear: 14,
-    fogFar: 31,
-    ambient: 0.65,
-    hemiSky: '#e8e9e5',
-    hemiGround: '#42473e',
-    hemiIntensity: 0.65,
-    keyLight: '#FFF2DC',
-    keyIntensity: 1.65,
-    fillLight: '#F3834C',
-    fillIntensity: 0.88,
-    rimLight: '#F6B77E',
-    rimIntensity: 0.68,
-  },
-  light: {
-    background: '#DDE6EB',
-    fog: '#DDE6EB',
-    backWall: '#C4D0D8',
-    sideWall: '#B8C4CC',
-    floor: '#B2BEC7',
-    ceiling: '#D6E0E7',
-    frame: '#879AA8',
-    hpTrack: '#C4D0D8',
-    fogNear: 16,
-    fogFar: 32,
-    ambient: 0.74,
-    hemiSky: '#FFFFFF',
-    hemiGround: '#B5C2CC',
-    hemiIntensity: 0.72,
-    keyLight: '#FFFFFF',
-    keyIntensity: 0.78,
-    fillLight: '#8ED8E8',
-    fillIntensity: 0.48,
-    rimLight: '#F59E0B',
-    rimIntensity: 0.2,
-  },
-}
 
 function getWindowBounds(ballRadius, opening = TARGET_WINDOW) {
   const padding = ballRadius * 1.35
@@ -257,7 +193,6 @@ function Scene({
   dpi = 800,
   active,
   onDestroy,
-  theme,
   speedMult = 1,
   drainMult = 1,
   ballRadius = BALL_RADIUS,
@@ -275,11 +210,9 @@ function Scene({
   const isClicking = trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking'
   const isDynamicClicking = trainingMode === 'dynamicClicking'
   const usesSwitchingArena = isSwitching || isStaticSwitching || isSmoothTracking
-  const room = ROOM_THEME[theme === 'dark' ? 'dark' : 'light']
   const targetWindow = isClicking ? CLICKING_WINDOW : TARGET_WINDOW
-  const sideWallHeight = CEIL_Y - FLOOR_Y + SEAM_OVERLAP
-  const sideWallCenterY = FLOOR_Y + (CEIL_Y - FLOOR_Y) / 2 - SEAM_OVERLAP / 2
   const barW = Math.max(0.28, ballRadius * 2.6)
+  const barFillW = barW - 0.022
   const barH = 0.045
   const barY = ballRadius + 0.14
   const groups = useRef([])
@@ -663,7 +596,7 @@ function Scene({
       }
 
       fill.scale.x = Math.max(0.001, h)
-      fill.position.x = barW * (h - 1) / 2
+      fill.position.x = barFillW * (h - 1) / 2
       fill.material.color.copy(hpColor(h))
     }
   })
@@ -672,80 +605,18 @@ function Scene({
     <>
       <PlayerController sensitivityMultiplier={sensitivity} dpi={dpi} />
       <RangeStaticBatch />
-      <color attach="background" args={[usesSwitchingArena ? '#363c3e' : room.background]} />
-      <fog attach="fog" args={[usesSwitchingArena ? '#363c3e' : room.fog, usesSwitchingArena ? 22 : room.fogNear, usesSwitchingArena ? 40 : room.fogFar]} />
-      <ambientLight intensity={usesSwitchingArena ? 0.9 : room.ambient} />
-      <hemisphereLight args={usesSwitchingArena ? ['#f0f1ee', '#4a5153', 0.8] : [room.hemiSky, room.hemiGround, room.hemiIntensity]} />
-      <directionalLight
-        castShadow={!usesSwitchingArena}
-        position={[-2.5, 5.4, 1]}
-        intensity={usesSwitchingArena ? 1.2 : room.keyIntensity}
-        color={usesSwitchingArena ? '#f3f4f0' : room.keyLight}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
-        shadow-camera-near={0.5}
-        shadow-camera-far={28}
-        shadow-bias={-0.0001}
-        shadow-normalBias={0.025}
+      <hemisphereLight args={['#e7ecf0', '#514c3f', 1.75]} />
+      <directionalLight position={[-2.5, 5.4, 1]} intensity={1.35} color="#e9edf3" />
+      <pointLight position={usesSwitchingArena ? [-4.42, 4.11, -3.4] : [-3.12, 4.11, -5.1]}
+        intensity={30} color="#fff0d5" distance={16} />
+      <pointLight position={usesSwitchingArena ? [4.42, 4.11, -13.6] : [3.12, 4.11, -10.3]}
+        intensity={38} color="#e4ebf2" distance={18} />
+      <RangeArchitecture
+        opening={usesSwitchingArena ? null : targetWindow}
+        wide={isClicking}
+        switching={usesSwitchingArena}
+        subtitle={isSmoothTracking ? 'SMOOTH TRACKING' : isStaticSwitching ? 'STATIC SWITCHING' : 'SWITCHING BAY'}
       />
-      {!usesSwitchingArena && <>
-        <spotLight position={[0, 4.2, -3.2]} angle={0.58} penumbra={0.8} intensity={room.fillIntensity} color={room.fillLight} distance={15} />
-        <pointLight position={[-4.8, 2.7, -9]} intensity={room.rimIntensity} color={room.rimLight} distance={10} />
-        <pointLight position={[4.8, 2.7, -9]} intensity={room.fillIntensity * 0.45} color={room.fillLight} distance={10} />
-      </>}
-
-      {usesSwitchingArena ? <RangeSwitchingArena subtitle={isSmoothTracking ? 'SMOOTH TRACKING' : isStaticSwitching ? 'STATIC SWITCHING' : 'SWITCHING RANGE'} /> : <>
-      <RangeSurfaces>
-        <RangeInterior />
-        {isClicking
-          ? <RangeClickingFront opening={CLICKING_WINDOW} backZ={BACK_Z} floorY={FLOOR_Y} ceilingY={CEIL_Y} wallX={WALL_X} />
-          : <RangeFront opening={TARGET_WINDOW} backZ={BACK_Z} floorY={FLOOR_Y} ceilingY={CEIL_Y} wallX={WALL_X} />}
-      </RangeSurfaces>
-      <mesh receiveShadow position={[-WALL_X, sideWallCenterY, BACK_Z / 2]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[Math.abs(BACK_Z), sideWallHeight]} />
-        {theme === 'light'
-          ? <meshBasicMaterial color={room.sideWall} />
-          : <meshStandardMaterial color={room.sideWall} roughness={0.9} metalness={0.03} />}
-      </mesh>
-      <mesh receiveShadow position={[WALL_X, sideWallCenterY, BACK_Z / 2]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[Math.abs(BACK_Z), sideWallHeight]} />
-        {theme === 'light'
-          ? <meshBasicMaterial color={room.sideWall} />
-          : <meshStandardMaterial color={room.sideWall} roughness={0.9} metalness={0.03} />}
-      </mesh>
-      <mesh position={[0, FLOOR_Y, BACK_Z / 2]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[WALL_X * 2 + SEAM_OVERLAP * 2, Math.abs(BACK_Z)]} />
-        {theme === 'light'
-          ? <meshBasicMaterial color={room.floor} />
-          : <meshStandardMaterial color={room.floor} roughness={0.88} metalness={0.02} />}
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`floor-seam-cover-${side}`}
-          position={[side * (WALL_X - SEAM_OVERLAP / 2), FLOOR_Y + 0.015, BACK_Z / 2]}
-        >
-          <boxGeometry args={[SEAM_OVERLAP + 0.22, 0.03, Math.abs(BACK_Z)]} />
-          <meshStandardMaterial color={room.floor} roughness={0.94} metalness={0.04} />
-        </mesh>
-      ))}
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`wall-cove-cover-${side}`}
-          position={[side * (WALL_X - 0.018), FLOOR_Y + SEAM_COVE_HEIGHT / 2, BACK_Z / 2]}
-        >
-          <boxGeometry args={[0.036, SEAM_COVE_HEIGHT, Math.abs(BACK_Z)]} />
-          <meshStandardMaterial color={room.floor} roughness={0.94} metalness={0.04} />
-        </mesh>
-      ))}
-      <mesh position={[0, CEIL_Y, BACK_Z / 2]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[WALL_X * 2, Math.abs(BACK_Z)]} />
-        <meshStandardMaterial color={room.ceiling} roughness={0.92} metalness={0.02} />
-      </mesh>
-      </>}
 
       {Array.from({ length: numBalls }, (_, i) => {
         const initialPosition = initialPositions.current[i]
@@ -758,8 +629,8 @@ function Scene({
                 <meshStandardMaterial color="#e6e8e3" roughness={0.78} />
               </mesh>
               <mesh position={[0, SWITCHING_HEAD_Y, 0]} name="switching-head">
-                <sphereGeometry args={[SWITCHING_HEAD_RADIUS, 16, 12]} />
-                <meshStandardMaterial color={ballColor} emissive={ballColor} emissiveIntensity={0.6} roughness={0.42} metalness={0.24} />
+                <sphereGeometry args={[SWITCHING_HEAD_RADIUS, 24, 16]} />
+                <meshStandardMaterial color={ballColor} emissive={ballColor} emissiveIntensity={0.6} roughness={0.57} metalness={0.12} />
               </mesh>
               <mesh position={[0, 0.22, 0]}>
                 <cylinderGeometry args={[0.065, 0.065, 0.045, 12]} />
@@ -769,7 +640,7 @@ function Scene({
               {isSmoothTracking
                 ? <capsuleGeometry args={[ballRadius, SMOOTH_TRACKING_BODY_LENGTH, 8, 16]} />
                 : <sphereGeometry args={[ballRadius, 24, 24]} />}
-              <meshStandardMaterial color={ballColor} emissive={ballColor} emissiveIntensity={0.6} roughness={0.42} metalness={0.24} />
+              <meshStandardMaterial color={ballColor} emissive={ballColor} emissiveIntensity={0.6} roughness={0.57} metalness={0.12} />
             </mesh>}
 
             {trainingMode === 'skeet' && <group
@@ -782,7 +653,7 @@ function Scene({
                 <meshBasicMaterial color="#111914" toneMapped={false} fog={false} depthWrite={false} />
               </mesh>
               <mesh ref={(el) => { hpFills.current[i] = el }} position={[0, 0, 0.012]} renderOrder={22}>
-                <planeGeometry args={[barW, barH]} />
+                <planeGeometry args={[barFillW, barH * 0.66]} />
                 <meshBasicMaterial color="#a6f47b" toneMapped={false} fog={false} depthWrite={false} />
               </mesh>
             </group>}
@@ -796,7 +667,6 @@ function Scene({
 const MemoScene = memo(Scene)
 
 function SkeetTrackingCanvas({
-  theme,
   sensitivity,
   dpi,
   active,
@@ -814,7 +684,6 @@ function SkeetTrackingCanvas({
   trainingMode = 'skeet',
   onTrackingScore,
 }) {
-  const room = ROOM_THEME[theme === 'dark' ? 'dark' : 'light']
   const shootSignalRef = useRef(0)
   const handleShoot = useCallback(() => { shootSignalRef.current++ }, [])
   const animatedWeapon = trainingMode === 'gridshot' || trainingMode === 'switching' || trainingMode === 'staticSwitching' || trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking'
@@ -822,7 +691,6 @@ function SkeetTrackingCanvas({
 
   return (
     <Canvas
-      shadows="soft"
       frameloop={active || viewModelActive ? 'always' : 'demand'}
       dpr={RENDER_DPR}
       gl={RENDER_OPTIONS}
@@ -833,15 +701,14 @@ function SkeetTrackingCanvas({
         onCanvasReady?.()
       }}
     >
-      <color attach="background" args={[room.background]} />
-      <PerspectiveCamera makeDefault {...CAMERA_CONFIG} />
+      <color attach="background" args={['#1f2722']} />
+      <RangeAntialiasing />
       <AimController active={active && viewModelActive} aimRef={aimRef} />
       <MemoScene
         sensitivity={sensitivity}
         dpi={dpi}
         active={active}
         onDestroy={onDestroy}
-        theme={theme}
         speedMult={ballSpeed}
         drainMult={ballHP}
         ballRadius={ballSize}

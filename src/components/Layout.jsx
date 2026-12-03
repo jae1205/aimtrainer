@@ -27,7 +27,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
   }
   const theme = resolveTheme(themeMode)
   const dark = theme === 'dark'
-  const accent = isLobby ? '#f3834c' : '#22D3EE'
+  const accent = isTestPage ? '#f4bb78' : isLobby ? '#f3834c' : '#22D3EE'
 
   /* ── Test fullscreen ─────────────────────────────────────────── */
   const [testActive, setTestActive] = useState(false)
@@ -127,6 +127,12 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
     ? { card: '#1b1e1b', border: '#34382f', divider: '#34382f', muted: '#9b9e91', text: '#eeeee6', label: '#9b9e91' }
     : { card: '#f3f2eb', border: '#c7cabe', divider: '#c7cabe', muted: '#63695b', text: '#242a22', label: '#63695b' })
 
+  if (isTestPage) Object.assign(C, {
+    bg: '#0e1511', card: '#151d19', border: '#74877849', divider: '#74877849',
+    muted: '#aab4ad', text: '#f5f4eb', hover: '#27332b', hoverText: '#f5f4eb',
+    sliderBg: '#3e4e42', navBg: '#101814f2', label: '#aab4ad',
+  })
+
   /* ── Shared row style ────────────────────────────────────────── */
   const SectionLabel = ({ children }) => (
     <p className="text-[10px] font-semibold uppercase tracking-widest mb-2" style={{ color: C.label }}>
@@ -139,7 +145,8 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
   )
 
   return (
-    <div className={isLobby ? 'af-layout' : undefined} data-theme={theme} style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: C.bg, color: C.text }}>
+    <div className={isLobby ? 'af-layout' : undefined} data-theme={theme} data-page={isTestPage ? 'training' : undefined}
+      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: C.bg, color: C.text }}>
       {/* Navbar */}
       <header
         className={`z-40 border-b backdrop-blur-md transition-[transform,opacity] duration-300 ease-in-out ${
@@ -176,7 +183,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
               style={{
                 color: settingsOpen ? accent : C.muted,
                 background: settingsOpen
-                  ? (isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.1)' : 'rgba(34,211,238,0.08)'))
+                  ? (isTestPage ? '#f4bb7820' : isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.1)' : 'rgba(34,211,238,0.08)'))
                   : 'transparent',
               }}
               onMouseEnter={e => { if (!settingsOpen) { e.currentTarget.style.color = C.hoverText; e.currentTarget.style.background = C.hover } }}
@@ -230,6 +237,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                     key={l}
                     type="button"
                     onClick={() => setLang(l)}
+                    aria-pressed={lang === l}
                     className="flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all"
                     style={{
                       background: lang === l ? accent : 'transparent',
@@ -253,10 +261,12 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                     type="button"
                     onClick={() => setCrosshair(opt.key)}
                     title={opt.label}
+                    aria-label={opt.label}
+                    aria-pressed={crosshair === opt.key}
                     className="flex-1 aspect-square rounded-xl flex items-center justify-center border transition-all"
                     style={{
                       background: crosshair === opt.key
-                        ? (isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.15)' : 'rgba(34,211,238,0.1)'))
+                        ? (isTestPage ? '#f4bb7820' : isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.15)' : 'rgba(34,211,238,0.1)'))
                         : 'transparent',
                       borderColor: crosshair === opt.key ? accent : C.border,
                       padding: '6px',
@@ -278,6 +288,8 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                 <button
                   type="button"
                   onClick={() => setVolumeState(volume === 0 ? 0.7 : 0)}
+                  aria-label={lang === 'kr' ? '효과음 음소거' : 'Mute sound effects'}
+                  aria-pressed={volume === 0}
                   style={{ color: volume === 0 ? accent : C.muted, flexShrink: 0 }}
                 >
                   {volume === 0 ? (

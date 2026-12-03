@@ -16,7 +16,7 @@ function materialKey(mesh) {
 // Static architecture is batched only with identical materials. Targets, HUD,
 // animated weapons and already-instanced meshes keep their own render paths.
 export default function RangeStaticBatch() {
-  const { scene, gl, invalidate } = useThree()
+  const { scene, invalidate } = useThree()
   const warmup = useRef(3)
   const cleanup = useRef(null)
   useEffect(() => {
@@ -24,8 +24,6 @@ export default function RangeStaticBatch() {
       cleanup.current?.()
       cleanup.current = null
       warmup.current = 3
-      gl.shadowMap.autoUpdate = true
-      gl.shadowMap.needsUpdate = true
       invalidate()
     }
     rebuild()
@@ -35,9 +33,8 @@ export default function RangeStaticBatch() {
       import.meta.hot?.off('vite:afterUpdate', rebuild)
       cleanup.current?.()
       cleanup.current = null
-      gl.shadowMap.autoUpdate = true
     }
-  }, [scene, gl, invalidate])
+  }, [scene, invalidate])
   useFrame(() => {
     if (cleanup.current) return
     if (warmup.current-- > 0) {
@@ -98,8 +95,6 @@ export default function RangeStaticBatch() {
     }
     mergedGroup.userData.sourceMeshCount = originals.length
     scene.add(mergedGroup)
-    gl.shadowMap.autoUpdate = false
-    gl.shadowMap.needsUpdate = true
     invalidate()
     cleanup.current = () => {
       originals.forEach((mesh) => { mesh.visible = true })

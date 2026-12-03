@@ -51,14 +51,9 @@ function readSetup() {
   }
 }
 
-const FpsCounter = memo(function FpsCounter({ active }) {
-  const [fps, setFps] = useState(0)
+const FpsCounter = memo(function FpsCounter() {
+  const [fps, setFps] = useState('—')
   useEffect(() => {
-    if (!active) {
-      setFps(0)
-      return undefined
-    }
-
     let frameCount = 0
     let lastTime = performance.now()
     let frameId
@@ -74,11 +69,11 @@ const FpsCounter = memo(function FpsCounter({ active }) {
     }
     frameId = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(frameId)
-  }, [active])
-  return <strong>{active ? fps : '—'}</strong>
+  }, [])
+  return <strong>{fps}</strong>
 })
 
-function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMode = 'skeet' }) {
+function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
   const navigate = useNavigate()
   const { lang, t } = useLanguage()
   const [scoreStore] = useState(createScoreStore)
@@ -102,7 +97,6 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
 
   const localSens = sensitivity
   const localDpi = readSetup().dpi || 800
-  const bg = 'bg-[#0d1512]'
   const isGridshot = trainingMode === 'gridshot'
   const isSmoothTracking = trainingMode === 'smoothTracking'
   const isTracking = trainingMode === 'tracking' || isSmoothTracking
@@ -114,6 +108,9 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
   const trainingName = lang === 'kr'
     ? (isGridshot ? '그리드' : isDynamicClicking ? '동적 클리킹' : isStaticClicking ? '정적 클리킹' : isStaticSwitching ? '정적 스위칭' : isSmoothTracking ? '규칙 트래킹' : isTracking ? '랜덤 트래킹' : isSwitching ? '동적 스위칭' : '스키트')
     : (isGridshot ? 'Grid' : isDynamicClicking ? 'Dynamic Clicking' : isStaticClicking ? 'Static Clicking' : isStaticSwitching ? 'Static Switching' : isSmoothTracking ? 'Smooth Tracking' : isTracking ? 'Random Tracking' : isSwitching ? 'Dynamic Switching' : 'Skeet')
+  const roundReady = started && !isPreparing && !completed
+  const playing = roundReady && isPointerLocked && countdown === 0
+  const timeDisplay = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}`
 
   const requestLock = useCallback(() => {
     if (!containerRef.current || isPointerLocked) return
@@ -195,11 +192,11 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
   }, [started, isPreparing, completed, isPointerLocked])
 
   useEffect(() => {
-    if (!started || isPreparing || countdown <= 0) return undefined
+    if (!started || isPreparing || !isPointerLocked || countdown <= 0) return undefined
 
     const timeoutId = window.setTimeout(() => setCountdown((current) => current - 1), 1000)
     return () => window.clearTimeout(timeoutId)
-  }, [started, isPreparing, countdown])
+  }, [started, isPreparing, isPointerLocked, countdown])
 
   useEffect(() => {
     if (!started || isPreparing || countdown !== 0 || !isPointerLocked) return undefined
@@ -251,20 +248,32 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
     <div
       ref={containerRef}
       data-training-mode={trainingMode}
-      className={`w-full h-full relative ${bg} ${isPointerLocked ? 'cursor-none' : 'cursor-default'}`}
-      onClick={requestLock}
+      className={`af-game-session ${isPointerLocked ? 'cursor-none' : ''}`}
+      onClick={roundReady ? requestLock : undefined}
     >
-      <div className={`af-game-hud ${started && !isPreparing && !completed ? 'is-visible' : ''}`}>
-        <div className="af-hud-item af-hud-fps"><span>FPS</span><FpsCounter active={started && !isPreparing && !completed && isPointerLocked && countdown === 0} /></div>
-        <div className="af-hud-item"><span>{isTracking ? (lang === 'kr' ? '추적 점수' : 'TRACK SCORE') : t.hudTargets}</span><ScoreValue store={scoreStore} />{!isTracking && t.hudTargetUnit && <small>{t.hudTargetUnit}</small>}</div>
-        <div className="af-hud-item af-hud-time"><span>{t.hudTimeLeft}</span><strong>{timeLeft}</strong><small>{t.hudTimeUnit}</small></div>
-      </div>
+      {roundReady && <div className={`af-game-hud ${isPointerLocked ? 'is-locked' : ''}`}>
+        <div className="af-hud-mode">{trainingName}</div>
+        <div className="af-hud-board">
+          <div className={`af-hud-item af-hud-time ${timeLeft <= 10 ? 'is-low' : ''}`}>
+            <span>{t.hudTimeLeft}</span>
+            <strong>{timeDisplay}</strong>
+          </div>
+          <div className="af-hud-item">
+            <span>{isTracking ? (lang === 'kr' ? '추적 점수' : 'Track Score') : t.hudTargets}</span>
+            <ScoreValue store={scoreStore} />
+          </div>
+          <div className="af-hud-progress" aria-hidden="true">
+            <div style={{ transform: `scaleX(${timeLeft / DURATION})` }} />
+          </div>
+        </div>
+        {playing && <div className="af-hud-fps"><FpsCounter /><span>FPS</span></div>}
+      </div>}
+      {playing && <div className="af-game-controls" aria-hidden="true"><kbd>Esc</kbd>{lang === 'kr' ? '일시정지' : 'Pause'}</div>}
       {completed && finalStats && (
         <div className="af-game-overlay af-result-overlay">
-          <div className="af-result-card">
+          <section className="af-result-card" aria-labelledby="af-result-title">
             <div className="af-result-header">
-              <div><span>ROUND COMPLETE</span><h2>{trainingName} {lang === 'kr' ? '결과' : 'Result'}</h2></div>
-              <small>{trainingMode.toUpperCase()} / 60 SEC</small>
+              <h2 id="af-result-title">{trainingName} {lang === 'kr' ? '결과' : 'Result'}</h2>
             </div>
             <div className="af-result-score">
               <span>{lang === 'kr' ? '총 점수' : 'Total Score'}</span>
@@ -303,10 +312,10 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
                 {lang === 'kr' ? '로비로' : 'Lobby'}
               </button>
               <button type="button" className="af-result-primary" onClick={startTraining}>
-                {lang === 'kr' ? '다시 플레이' : 'Play Again'}<span aria-hidden="true">→</span>
+                {lang === 'kr' ? '다시 플레이' : 'Play Again'}
               </button>
             </div>
-          </div>
+          </section>
         </div>
       )}
 
@@ -317,37 +326,40 @@ function SkeetTrackingSim({ onComplete, sensitivity, theme = 'dark', trainingMod
           aria-live="polite"
         >
           <div className="af-preparing-panel">
-            <span className="af-preparing-spinner" />
-            <div><strong>{trainingName} {lang === 'kr' ? '준비 중' : 'Loading'}</strong><small>{lang === 'kr' ? '잠시만 기다려 주세요' : 'Please wait a moment'}</small></div>
+            <span className="af-training-spinner" aria-hidden="true" />
+            <strong>{lang === 'kr' ? `${trainingName} 준비 중` : `Loading ${trainingName}`}</strong>
           </div>
         </div>
       )}
 
       {started && !isPreparing && !isPointerLocked && !completed && (
         <div className="af-game-overlay af-pointer-overlay">
-          <div className="af-pointer-prompt">
-            <span aria-hidden="true">⌖</span>
-            <div><strong>{lang === 'kr' ? '화면을 클릭하세요' : 'Click to Enter'}</strong><small>{lang === 'kr' ? '마우스를 잠그고 사격을 시작합니다' : 'Lock the mouse and begin'}</small></div>
-          </div>
+          <section className="af-pointer-prompt" aria-labelledby="af-pointer-title">
+            <h2 id="af-pointer-title">
+              {roundStartedRef.current ? (lang === 'kr' ? '일시정지' : 'Paused') : trainingName}
+            </h2>
+            <button type="button">
+              {roundStartedRef.current ? (lang === 'kr' ? '계속하기' : 'Resume') : (lang === 'kr' ? '훈련 시작' : 'Start Training')}
+            </button>
+          </section>
         </div>
       )}
 
-      {started && !isPreparing && countdown > 0 && (
+      {roundReady && isPointerLocked && countdown > 0 && (
         <div className="af-countdown-overlay">
-          <span>ROUND START</span><strong>{countdown}</strong>
+          <span>{lang === 'kr' ? '훈련 시작' : 'Round Starts'}</span><strong key={countdown}>{countdown}</strong>
         </div>
       )}
 
-      <Crosshair visible={started && !isPreparing && countdown === 0 && isPointerLocked && !completed} />
+      <Crosshair visible={playing} />
 
-      {started && !completed && canvasEnabled && (
+      {started && canvasEnabled && (
         <Suspense fallback={null}>
           <SkeetTrackingCanvas
-            theme={theme}
             sensitivity={localSens}
             dpi={localDpi}
-            active={!isPreparing && countdown === 0 && !completed && isPointerLocked}
-            viewModelActive={!isPreparing && isPointerLocked && countdown === 0}
+            active={playing}
+            viewModelActive={playing}
             onDestroy={handleDestroy}
             onTrackingScore={handleTrackingScore}
             ballSpeed={BALL_SPEED_FIXED}

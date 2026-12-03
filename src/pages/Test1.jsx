@@ -1,16 +1,18 @@
 import { lazy, Suspense, useCallback } from 'react'
 import Layout from '../components/Layout'
 import { preloadSkeetTracking } from '../routes/preloaders'
+import { useLanguage } from '../contexts/LanguageContext'
 import './Test1.css'
 
 const SkeetTrackingSim = lazy(preloadSkeetTracking)
 
 function TrainingLoading() {
+  const { lang } = useLanguage()
   return (
-    <div className="af-training-loading">
-      <div className="af-training-loading-card">
-        <span className="af-training-spinner" />
-        <p>사격장 불러오는 중</p>
+    <div className="af-game-overlay af-preparing-overlay" role="status">
+      <div className="af-preparing-panel">
+        <span className="af-training-spinner" aria-hidden="true" />
+        <strong>{lang === 'kr' ? '사격장 불러오는 중' : 'Loading the range'}</strong>
       </div>
     </div>
   )
@@ -32,7 +34,6 @@ function Test1() {
           <SkeetTrackingSim
             onComplete={handleComplete}
             sensitivity={sensitivityMultiplier}
-            theme="dark"
             trainingMode={trainingMode}
           />
         </Suspense>

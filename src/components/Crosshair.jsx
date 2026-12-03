@@ -1,17 +1,16 @@
 import { useState, useEffect } from 'react'
 
 const C = '#4ade80'
-const glow = '0 0 8px rgba(74,222,128,0.75)'
-const segStyle = { backgroundColor: C, boxShadow: glow }
+const segStyle = { backgroundColor: C }
 
 /* ── 5 crosshair variants ─────────────────────────────────────── */
 
 function Classic() {
   return (
-    <div className="relative w-6 h-6">
-      <div className="absolute top-1/2 left-0 w-full h-[2px] -translate-y-1/2" style={segStyle} />
-      <div className="absolute left-1/2 top-0 w-[2px] h-full -translate-x-1/2" style={segStyle} />
-      <div className="absolute top-1/2 left-1/2 w-[3px] h-[3px] rounded-full bg-white -translate-x-1/2 -translate-y-1/2" />
+    <div className="relative w-3 h-3">
+      <div className="absolute top-1/2 left-0 w-full h-px -translate-y-1/2" style={segStyle} />
+      <div className="absolute left-1/2 top-0 w-px h-full -translate-x-1/2" style={segStyle} />
+      <div className="absolute top-1/2 left-1/2 w-[2px] h-[2px] rounded-full bg-white -translate-x-1/2 -translate-y-1/2" />
     </div>
   )
 }
@@ -19,31 +18,31 @@ function Classic() {
 function Dot() {
   return (
     <div
-      className="w-[7px] h-[7px] rounded-full"
-      style={{ backgroundColor: C, boxShadow: '0 0 10px rgba(74,222,128,0.9)' }}
+      className="w-1 h-1 rounded-full"
+      style={segStyle}
     />
   )
 }
 
 function Circle() {
   return (
-    <div className="relative w-8 h-8 flex items-center justify-center">
+    <div className="relative w-4 h-4 flex items-center justify-center">
       <div
-        className="absolute inset-0 rounded-full border-[2px]"
-        style={{ borderColor: C, boxShadow: glow }}
+        className="absolute inset-0 rounded-full border"
+        style={{ borderColor: C }}
       />
-      <div className="w-[3px] h-[3px] rounded-full" style={{ backgroundColor: C }} />
+      <div className="w-[2px] h-[2px] rounded-full" style={segStyle} />
     </div>
   )
 }
 
 function Gap() {
   return (
-    <div className="relative w-8 h-8">
-      <div className="absolute top-1/2 left-0 w-[9px] h-[2px] -translate-y-1/2" style={segStyle} />
-      <div className="absolute top-1/2 right-0 w-[9px] h-[2px] -translate-y-1/2" style={segStyle} />
-      <div className="absolute left-1/2 top-0 w-[2px] h-[9px] -translate-x-1/2" style={segStyle} />
-      <div className="absolute left-1/2 bottom-0 w-[2px] h-[9px] -translate-x-1/2" style={segStyle} />
+    <div className="relative w-4 h-4">
+      <div className="absolute top-1/2 left-0 w-1 h-px -translate-y-1/2" style={segStyle} />
+      <div className="absolute top-1/2 right-0 w-1 h-px -translate-y-1/2" style={segStyle} />
+      <div className="absolute left-1/2 top-0 w-px h-1 -translate-x-1/2" style={segStyle} />
+      <div className="absolute left-1/2 bottom-0 w-px h-1 -translate-x-1/2" style={segStyle} />
     </div>
   )
 }
@@ -71,11 +70,12 @@ export default function Crosshair({ visible = true }) {
 
   return (
     <div
+      aria-hidden="true"
       className={`absolute inset-0 pointer-events-none z-20 flex items-center justify-center transition-opacity duration-300 ${
         visible ? 'opacity-100' : 'opacity-0'
       }`}
     >
-      <div style={{ transform: 'scale(0.5)' }}>
+      <div style={{ filter: 'drop-shadow(0 0 1px #08110c)' }}>
         <Component />
       </div>
     </div>
