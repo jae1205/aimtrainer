@@ -28,17 +28,6 @@ export const WEAPON_SKINS = [
     model: '/models/banana-ads.glb?v=1',
     offset: [0, -1.08, -1],
   },
-  {
-    id: 'cat',
-    name: { kr: '고양이', en: 'CAT' },
-    collection: 'PLAYFUL GINGER',
-    preview: '/models/cat-preview-v2.glb',
-    previewRotationY: Math.PI,
-    model: '/models/cat-ads-v2.glb?v=2',
-    heroScale: 1.3,
-    aimLift: 0.06,
-    offset: [0, -1.08, -1],
-  },
 ]
 
 export function getWeaponSkin(id) {

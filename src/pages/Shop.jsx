@@ -69,7 +69,7 @@ export default function Shop() {
               }}
             >
               <div className="af-skin-preview" aria-label={`${skin.name[lang] || skin.name.kr} 3D ${lang === 'kr' ? '미리보기' : 'preview'}`}>
-                <WeaponPreview src={skin.preview} zoomMultiplier={skin.previewZoom || 1} rotationY={skin.previewRotationY || 0} />
+                <WeaponPreview src={skin.preview} zoomMultiplier={skin.previewZoom || 1} />
               </div>
               <div className="af-skin-details">
                 <span>{skin.collection}</span>

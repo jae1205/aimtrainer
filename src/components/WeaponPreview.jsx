@@ -4,10 +4,10 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF } from '@react-three/drei'
 import { createPreviewModel, getPreviewZoom } from '../utils/weaponPreview'
 
-function Model({ src, rotationY }) {
+function Model({ src }) {
   const { scene } = useGLTF(src)
   const model = useMemo(() => createPreviewModel(scene), [scene])
-  return <primitive object={model} rotation={[0, rotationY, 0]} />
+  return <primitive object={model} />
 }
 
 function PreviewCamera({ zoomMultiplier }) {
@@ -23,13 +23,13 @@ function PreviewCamera({ zoomMultiplier }) {
   return <OrbitControls enablePan={false} minZoom={zoom * 0.8} maxZoom={zoom * 2} />
 }
 
-export default function WeaponPreview({ src, zoomMultiplier = 1, rotationY = 0 }) {
+export default function WeaponPreview({ src, zoomMultiplier = 1 }) {
   return <Canvas orthographic camera={{ position: [0, 0, 6], near: 0.1, far: 100 }} dpr={[1, 1.5]} frameloop="demand">
     <ambientLight intensity={1.5} />
     <directionalLight position={[3, 4, 5]} intensity={3} />
     <directionalLight position={[-3, 1, -2]} intensity={1} />
     <Suspense fallback={null}>
-      <Model src={src} rotationY={rotationY} />
+      <Model src={src} />
     </Suspense>
     <PreviewCamera zoomMultiplier={zoomMultiplier} />
   </Canvas>
