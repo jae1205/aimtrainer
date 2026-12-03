@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { Block, Plaque, RangeSurfaces, RepeatedBlocks, Strip, Surface } from './RangeDetails'
+import { Block, CurvedShell, Plaque, RangeSurfaces, Strip, Surface } from './RangeDetails'
 
 const FLOOR = -2
 const CEILING = 4.5
@@ -9,32 +9,36 @@ const WALL_HEIGHT = CEILING - FLOOR
 const WALL_CENTER = (CEILING + FLOOR) / 2
 export const TARGET_WINDOW = { width: 5.2, height: 3.1, centerY: 1.25, targetZ: -12.34 }
 const PALETTE = {
-  concrete: '#716f66',
-  liner: '#4d5652',
-  backing: '#343d39',
-  steel: '#5b6360',
-  darkSteel: '#353e3c',
-  rubber: '#464a43',
-  paint: '#97783f',
-  light: '#e6dfcc',
+  concrete: '#646761',
+  liner: '#505952',
+  steel: '#646e67',
+  darkSteel: '#303934',
+  paint: '#786546',
+  light: '#b9af95',
+}
+const SHELL_COLORS = { ceiling: '#414843', wall: PALETTE.concrete, floor: '#404744' }
+
+function roundedRectangle(path, left, bottom, right, top, radius) {
+  path.moveTo(left + radius, bottom)
+  path.lineTo(right - radius, bottom)
+  if (radius) path.quadraticCurveTo(right, bottom, right, bottom + radius)
+  path.lineTo(right, top - radius)
+  if (radius) path.quadraticCurveTo(right, top, right - radius, top)
+  path.lineTo(left + radius, top)
+  if (radius) path.quadraticCurveTo(left, top, left, top - radius)
+  path.lineTo(left, bottom + radius)
+  if (radius) path.quadraticCurveTo(left, bottom, left + radius, bottom)
+  path.closePath()
 }
 
-function apertureShape(width, minY, maxY, opening, margin = 0) {
+function apertureShape(width, minY, maxY, opening, margin = 0, outerRadius = 0) {
   const shape = new THREE.Shape()
-  shape.moveTo(-width / 2, minY)
-  shape.lineTo(width / 2, minY)
-  shape.lineTo(width / 2, maxY)
-  shape.lineTo(-width / 2, maxY)
-  shape.closePath()
+  roundedRectangle(shape, -width / 2, minY, width / 2, maxY, outerRadius)
   const half = opening.width / 2 + margin
   const low = opening.centerY - opening.height / 2 - margin
   const high = opening.centerY + opening.height / 2 + margin
   const hole = new THREE.Path()
-  hole.moveTo(-half, low)
-  hole.lineTo(-half, high)
-  hole.lineTo(half, high)
-  hole.lineTo(half, low)
-  hole.closePath()
+  roundedRectangle(hole, -half, low, half, high, 0.19 + margin)
   shape.holes.push(hole)
   return shape
 }
@@ -44,10 +48,10 @@ function TargetPortal({ halfWidth, frontZ, opening, wide }) {
   const { wall, frame } = useMemo(() => {
     // The wall has a slightly bigger cut-out than the collar. The collar
     // overlaps it in depth, with no coincident reveals or corner faces.
-    const wall = new THREE.ShapeGeometry(apertureShape(halfWidth * 2, FLOOR, CEILING, opening, 0.14))
+    const wall = new THREE.ShapeGeometry(apertureShape(halfWidth * 2, FLOOR, CEILING, opening, 0.14), 6)
     const frame = new THREE.ExtrudeGeometry(
-      apertureShape(width + 0.52, centerY - height / 2 - 0.26, centerY + height / 2 + 0.26, opening),
-      { depth: 0.27, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.014, bevelSegments: 2 },
+      apertureShape(width + 0.52, centerY - height / 2 - 0.26, centerY + height / 2 + 0.26, opening, 0, 0.35),
+      { depth: 0.25, bevelEnabled: true, bevelSize: 0.033, bevelThickness: 0.033, bevelSegments: 3, curveSegments: 6 },
     )
     return { wall, frame }
   }, [halfWidth, opening, width, height, centerY])
@@ -63,13 +67,12 @@ function TargetPortal({ halfWidth, frontZ, opening, wide }) {
       <mesh geometry={frame} position={[0, 0, frontZ - 0.165]}>
         <meshStandardMaterial color={PALETTE.steel} roughness={0.76} metalness={0.18} />
       </mesh>
-      <Block position={[0, top + 0.52, frontZ + 0.055]} size={[width + 0.54, 0.42, 0.21]} color={PALETTE.darkSteel} />
-      <Plaque position={[0, top + 0.52, frontZ + 0.175]} width={2.4} height={0.31}
-        title={wide ? 'CLICKING BAY' : 'PRECISION BAY'} subtitle="AIMFORGE" background={PALETTE.darkSteel} />
-      <Block position={[0, FLOOR + 0.22, frontZ + 0.08]} size={[width + 0.52, 0.37, 0.26]} color={PALETTE.liner} />
+      <Block position={[0, top + 0.54, frontZ + 0.055]} size={[2.62, 0.38, 0.21]} color={PALETTE.darkSteel} radius={0.07} />
+      <Plaque position={[0, top + 0.54, frontZ + 0.168]} width={2.3} height={0.22}
+        title={wide ? 'CLICKING BAY' : 'PRECISION BAY'} background={PALETTE.darkSteel} />
       {!wide && [-1, 1].map(side => (
         <Block key={side} position={[side * 4.43, WALL_CENTER, frontZ + 0.045]}
-          size={[2.35, 4.65, 0.19]} color={PALETTE.liner} />
+          size={[2.16, 4.14, 0.25]} color={PALETTE.liner} radius={0.095} />
       ))}
     </>
   )
@@ -81,77 +84,51 @@ function RangeArchitecture({ opening, wide = false, switching = false, subtitle 
   const rearStop = opening ? opening.targetZ - 0.88 : frontZ
   const depth = REAR - rearStop
   const midZ = (REAR + rearStop) / 2
-  const bays = switching ? [-17, -13.6, -10.2, -6.8, -3.4, 0] : [-10.3, -7.7, -5.1, -2.5, 0.1]
-  const sideSigns = switching ? 7.45 : 4.43
+  const bays = switching ? [-16.8, -12.8, -8.8, -4.8, -0.8] : [-10.7, -7.5, -4.3, -1.1]
   const hasPortal = Boolean(opening)
 
   return (
     <RangeSurfaces>
       <group name="range-interior">
-        <Surface position={[0, FLOOR, midZ]} rotation={[-Math.PI / 2, 0, 0]} size={[halfWidth * 2, depth]}
-          color={PALETTE.rubber} roughness={0.94} />
-        <Surface position={[0, CEILING, midZ]} rotation={[Math.PI / 2, 0, 0]} size={[halfWidth * 2, depth]}
-          color={PALETTE.backing} />
+        <CurvedShell halfWidth={halfWidth} floor={FLOOR} ceiling={CEILING} front={rearStop} rear={REAR} colors={SHELL_COLORS} />
         <Surface position={[0, WALL_CENTER, REAR]} rotation={[0, Math.PI, 0]} size={[halfWidth * 2, WALL_HEIGHT]}
           color={PALETTE.concrete} />
         <mesh position={[0, WALL_CENTER, rearStop]}>
           <planeGeometry args={[halfWidth * 2, WALL_HEIGHT]} />
-          <meshBasicMaterial color={switching ? '#3b4842' : '#35443d'} toneMapped={false} fog={false} />
+          <meshBasicMaterial color={switching ? '#313c36' : '#2e3a34'} toneMapped={false} />
         </mesh>
         {[-1, 1].map(side => (
           <group key={side}>
-            <Surface position={[side * halfWidth, WALL_CENTER, midZ]} rotation={[0, -side * Math.PI / 2, 0]}
-              size={[depth, WALL_HEIGHT]} color={PALETTE.concrete} />
-            <Block position={[side * (halfWidth - 0.14), FLOOR + 0.29, midZ]} size={[0.29, 0.59, depth - 0.15]}
-              color={PALETTE.darkSteel} />
-            <Block position={[side * (halfWidth - 0.23), CEILING - 0.32, midZ]} size={[0.45, 0.31, depth - 0.18]}
-              color={PALETTE.darkSteel} />
-            <Block position={[side * (halfWidth - 1.35), FLOOR + 0.008, midZ]} size={[0.10, 0.039, depth - 0.64]}
+            <Block position={[side * (halfWidth - 1.35), FLOOR + 0.008, midZ]} size={[0.075, 0.038, depth - 0.64]}
               color={PALETTE.paint} roughness={0.94} metalness={0} />
-            {bays.slice(0, -1).map(z => (
-              <group key={z}>
-                <Block position={[side * (halfWidth - 0.065), 0.36, z + 0.98]}
-                  size={[0.19, 3.15, switching ? 2.67 : 2.10]} color={PALETTE.liner} />
-                <Block position={[side * (halfWidth - 0.26), 0.96, z - 0.52]}
-                  size={[0.31, 6.03, 0.25]} color={PALETTE.steel} roughness={0.72} />
-              </group>
-            ))}
             {bays.map(z => (
               <group key={z}>
-                <Block position={[side * (halfWidth * 0.52), CEILING - 0.15, z]}
-                  size={[0.40, 0.21, switching ? 2.56 : 1.82]} color={PALETTE.darkSteel} />
-                <Strip position={[side * (halfWidth * 0.52), CEILING - 0.27, z]}
-                  size={[0.26, 0.06, switching ? 2.39 : 1.65]} color={PALETTE.light} />
+                <Block position={[side * (halfWidth - 0.06), 1.05, z]}
+                  size={[0.28, 3.34, switching ? 3.65 : 2.87]} color={PALETTE.liner} radius={0.11} />
+                <Block position={[side * (halfWidth * 0.52), CEILING - 0.075, z]}
+                  size={[0.45, 0.19, switching ? 3.35 : 2.60]} color={PALETTE.darkSteel} radius={0.055} />
+                <Strip position={[side * (halfWidth * 0.52), CEILING - 0.18, z]}
+                  size={[0.23, 0.05, switching ? 3.13 : 2.38]} color={PALETTE.light} />
               </group>
             ))}
           </group>
         ))}
-        <RepeatedBlocks items={bays.slice(0, -1).map(z => ({
-          position: [0, CEILING - 0.16, z - (switching ? 1.7 : 1.3)],
-          size: [halfWidth * 2 - 1.2, 0.34, 0.27],
-        }))} color={PALETTE.darkSteel} />
-        <Block position={[2.05, 0.26, REAR - 0.11]} size={[1.45, 4.46, 0.23]} color={PALETTE.darkSteel} />
+        <Block position={[2.05, 0.26, REAR - 0.11]} size={[1.45, 4.46, 0.23]} color={PALETTE.darkSteel} radius={0.07} />
         <Block position={[2.05, 0.29, REAR - 0.247]} size={[1.29, 4.25, 0.08]} color={PALETTE.steel} />
         <Plaque position={[2.05, 2.75, REAR - 0.026]} rotation={[0, Math.PI, 0]} width={0.95} height={0.24}
           title="EXIT" background={PALETTE.darkSteel} />
       </group>
       <group name="range-front">
         {hasPortal ? <TargetPortal halfWidth={halfWidth} frontZ={frontZ} opening={opening} wide={wide} /> : <>
-          <Block position={[0, CEILING - 0.33, frontZ + 0.10]} size={[halfWidth * 2 - 0.16, 0.65, 0.24]}
-            color={PALETTE.darkSteel} />
-          <Plaque position={[0, CEILING - 0.32, frontZ + 0.235]} width={3.45} height={0.40}
-            title={subtitle} subtitle="AIMFORGE" background={PALETTE.darkSteel} />
-          <Block position={[0, FLOOR + 0.25, frontZ + 0.18]} size={[halfWidth * 2 - 0.16, 0.50, 0.37]}
-            color={PALETTE.liner} />
+          <Block position={[0, CEILING - 0.55, frontZ + 0.10]} size={[3.7, 0.43, 0.24]}
+            color={PALETTE.darkSteel} radius={0.085} />
+          <Plaque position={[0, CEILING - 0.55, frontZ + 0.228]} width={3.20} height={0.27}
+            title={subtitle} background={PALETTE.darkSteel} />
           {[-1, 1].map(side => (
-            <Block key={side} position={[side * 8, WALL_CENTER, frontZ + 0.11]}
-              size={[0.55, 5.43, 0.3]} color={PALETTE.steel} />
+            <Block key={side} position={[side * 8.1, WALL_CENTER, frontZ + 0.10]}
+              size={[0.46, 4.23, 0.27]} color={PALETTE.steel} radius={0.10} />
           ))}
         </>}
-        {!wide && [-1, 1].map(side => (
-          <Plaque key={side} position={[side * sideSigns, 1.8, frontZ + 0.162]} width={0.78} height={0.3}
-            title={side < 0 ? 'LANE 01' : 'LANE 02'} background={PALETTE.darkSteel} />
-        ))}
       </group>
     </RangeSurfaces>
   )

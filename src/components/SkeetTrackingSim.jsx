@@ -4,11 +4,12 @@ import Crosshair from './Crosshair'
 import { useLanguage } from '../contexts/LanguageContext'
 import { playComplete } from '../utils/sounds'
 import { calculateTrainingScore, SCORE_MAX } from '../utils/trainingScore'
+import { isTrainingPointerLocked, releaseTrainingPointerLock, requestTrainingPointerLock } from '../utils/trainingEntry'
 
 const SkeetTrackingCanvas = lazy(() => import('./SkeetTrackingCanvas'))
 
 const DURATION = 60
-const CANVAS_MOUNT_DELAY = 300
+const ROUND_COUNTDOWN = 3
 const PREPARE_FALLBACK_DELAY = 5000
 const BALL_SPEED_FIXED = 1
 const BALL_HP_FIXED = 0.343
@@ -43,14 +44,6 @@ const ScoreValue = memo(function ScoreValue({ store }) {
   return <strong>{score}</strong>
 })
 
-function readSetup() {
-  try {
-    return JSON.parse(localStorage.getItem('userSetup') || '{"dpi":800,"valorantSens":0.5,"eDPI":400}')
-  } catch {
-    return { dpi: 800, valorantSens: 0.5, eDPI: 400 }
-  }
-}
-
 const FpsCounter = memo(function FpsCounter() {
   const [fps, setFps] = useState('—')
   useEffect(() => {
@@ -73,30 +66,26 @@ const FpsCounter = memo(function FpsCounter() {
   return <strong>{fps}</strong>
 })
 
-function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
+function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = 'skeet' }) {
   const navigate = useNavigate()
   const { lang, t } = useLanguage()
   const [scoreStore] = useState(createScoreStore)
   const [timeLeft, setTimeLeft] = useState(DURATION)
-  const [started, setStarted] = useState(true)
-  const [countdown, setCountdown] = useState(0)
-  const [isPointerLocked, setIsPointerLocked] = useState(false)
+  const [roundId, setRoundId] = useState(0)
+  const [countdown, setCountdown] = useState(ROUND_COUNTDOWN)
+  const [isPointerLocked, setIsPointerLocked] = useState(isTrainingPointerLocked)
+  const [hadPointerLock, setHadPointerLock] = useState(isTrainingPointerLocked)
+  const [captureFailed, setCaptureFailed] = useState(false)
   const [completed, setCompleted] = useState(false)
-  const [isPreparing, setIsPreparing] = useState(true)
-  const [canvasEnabled, setCanvasEnabled] = useState(false)
   const [canvasReady, setCanvasReady] = useState(false)
   const [viewModelReady, setViewModelReady] = useState(false)
   const [finalStats, setFinalStats] = useState(null)
-  const containerRef = useRef(null)
-  const roundStartedRef = useRef(false)
   const statsRef = useRef(createStats())
   const handleDestroy = useCallback(() => scoreStore.set(scoreStore.getSnapshot() + 1), [scoreStore])
   const handleTrackingScore = useCallback((nextScore) => scoreStore.set(nextScore), [scoreStore])
   const handleCanvasReady = useCallback(() => setCanvasReady(true), [])
   const handleViewModelReady = useCallback(() => setViewModelReady(true), [])
 
-  const localSens = sensitivity
-  const localDpi = readSetup().dpi || 800
   const isGridshot = trainingMode === 'gridshot'
   const isSmoothTracking = trainingMode === 'smoothTracking'
   const isTracking = trainingMode === 'tracking' || isSmoothTracking
@@ -108,98 +97,69 @@ function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
   const trainingName = lang === 'kr'
     ? (isGridshot ? '그리드' : isDynamicClicking ? '동적 클리킹' : isStaticClicking ? '정적 클리킹' : isStaticSwitching ? '정적 스위칭' : isSmoothTracking ? '규칙 트래킹' : isTracking ? '랜덤 트래킹' : isSwitching ? '동적 스위칭' : '스키트')
     : (isGridshot ? 'Grid' : isDynamicClicking ? 'Dynamic Clicking' : isStaticClicking ? 'Static Clicking' : isStaticSwitching ? 'Static Switching' : isSmoothTracking ? 'Smooth Tracking' : isTracking ? 'Random Tracking' : isSwitching ? 'Dynamic Switching' : 'Skeet')
-  const roundReady = started && !isPreparing && !completed
+  const isPreparing = !canvasReady || !viewModelReady
+  const roundReady = !isPreparing && !completed
+  const countingDown = roundReady && countdown > 0 && (!hadPointerLock || isPointerLocked)
   const playing = roundReady && isPointerLocked && countdown === 0
   const timeDisplay = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}`
 
-  const requestLock = useCallback(() => {
-    if (!containerRef.current || isPointerLocked) return
-
-    const el = containerRef.current
-    try {
-      const p = el.requestPointerLock({ unadjustedMovement: true })
-      if (p?.catch) {
-        p.catch(() => {
-          try {
-            el.requestPointerLock()
-          } catch {}
-        })
-      }
-    } catch {
-      try {
-        el.requestPointerLock()
-      } catch {}
-    }
-  }, [isPointerLocked])
+  const requestLock = async () => {
+    if (!await requestTrainingPointerLock()) setCaptureFailed(true)
+  }
 
   const startTraining = useCallback((e) => {
     e?.stopPropagation()
     statsRef.current = createStats()
     setFinalStats(null)
     setCompleted(false)
-    setStarted(true)
-    setCountdown(0)
+    setRoundId(current => current + 1)
+    setCountdown(ROUND_COUNTDOWN)
     scoreStore.set(0)
     setTimeLeft(DURATION)
-    setIsPreparing(true)
-    setCanvasEnabled(false)
     setCanvasReady(false)
     setViewModelReady(false)
-    roundStartedRef.current = false
-    requestLock()
-  }, [requestLock, scoreStore])
+    setHadPointerLock(isTrainingPointerLocked())
+    setCaptureFailed(false)
+    requestTrainingPointerLock()
+  }, [scoreStore])
 
   useEffect(() => {
-    const handler = () => setIsPointerLocked(!!document.pointerLockElement)
+    const handler = () => {
+      const locked = isTrainingPointerLocked()
+      setIsPointerLocked(locked)
+      if (locked) {
+        setHadPointerLock(true)
+        setCaptureFailed(false)
+      }
+    }
+    const handleError = () => setCaptureFailed(true)
     document.addEventListener('pointerlockchange', handler)
-    return () => document.removeEventListener('pointerlockchange', handler)
+    document.addEventListener('pointerlockerror', handleError)
+    handler()
+    return () => {
+      document.removeEventListener('pointerlockchange', handler)
+      document.removeEventListener('pointerlockerror', handleError)
+    }
   }, [])
 
   useEffect(() => {
-    if (!isPreparing || canvasEnabled) return undefined
-
-    const timeoutId = window.setTimeout(() => setCanvasEnabled(true), CANVAS_MOUNT_DELAY)
+    if (!canvasReady || viewModelReady) return undefined
+    const timeoutId = window.setTimeout(() => setViewModelReady(true), PREPARE_FALLBACK_DELAY)
     return () => window.clearTimeout(timeoutId)
-  }, [isPreparing, canvasEnabled])
+  }, [canvasReady, viewModelReady])
 
   useEffect(() => {
-    if (!isPreparing || !canvasReady || !viewModelReady) return undefined
-
-    const timeoutId = window.setTimeout(() => {
-      setIsPreparing(false)
-      setCountdown(0)
-      window.dispatchEvent(new CustomEvent('test-start'))
-    }, 150)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [isPreparing, canvasReady, viewModelReady])
+    if (!isPreparing) window.dispatchEvent(new CustomEvent('test-start'))
+  }, [isPreparing])
 
   useEffect(() => {
-    if (!isPreparing || !canvasEnabled || (canvasReady && viewModelReady)) return undefined
-
-    const timeoutId = window.setTimeout(() => {
-      setCanvasReady(true)
-      setViewModelReady(true)
-    }, PREPARE_FALLBACK_DELAY)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [isPreparing, canvasEnabled, canvasReady, viewModelReady])
-
-  useEffect(() => {
-    if (!started || isPreparing || completed || !isPointerLocked || roundStartedRef.current) return
-    roundStartedRef.current = true
-    setCountdown(3)
-  }, [started, isPreparing, completed, isPointerLocked])
-
-  useEffect(() => {
-    if (!started || isPreparing || !isPointerLocked || countdown <= 0) return undefined
-
+    if (!countingDown) return undefined
     const timeoutId = window.setTimeout(() => setCountdown((current) => current - 1), 1000)
     return () => window.clearTimeout(timeoutId)
-  }, [started, isPreparing, isPointerLocked, countdown])
+  }, [countdown, countingDown])
 
   useEffect(() => {
-    if (!started || isPreparing || countdown !== 0 || !isPointerLocked) return undefined
+    if (!playing) return undefined
 
     const intervalId = window.setInterval(() => {
       setTimeLeft((current) => {
@@ -213,12 +173,12 @@ function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
     }, 1000)
 
     return () => window.clearInterval(intervalId)
-  }, [started, isPreparing, countdown, isPointerLocked])
+  }, [playing])
 
   useEffect(() => {
-    if (!started || isPreparing || countdown !== 0 || timeLeft > 0) return
+    if (!roundReady || countdown !== 0 || timeLeft > 0) return
 
-    if (document.pointerLockElement) document.exitPointerLock()
+    releaseTrainingPointerLock()
     window.dispatchEvent(new CustomEvent('test-end'))
     playComplete()
 
@@ -242,11 +202,10 @@ function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
     setFinalStats(stats)
     onComplete?.(stats)
     setCompleted(true)
-  }, [started, isPreparing, countdown, timeLeft, scoreStore, onComplete, trainingMode, isTracking])
+  }, [roundReady, countdown, timeLeft, scoreStore, onComplete, trainingMode, isTracking])
 
   return (
     <div
-      ref={containerRef}
       data-training-mode={trainingMode}
       className={`af-game-session ${isPointerLocked ? 'cursor-none' : ''}`}
       onClick={roundReady ? requestLock : undefined}
@@ -319,7 +278,7 @@ function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
         </div>
       )}
 
-      {started && isPreparing && !completed && (
+      {isPreparing && !completed && (
         <div
           className="af-game-overlay af-preparing-overlay"
           role="status"
@@ -332,49 +291,51 @@ function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
         </div>
       )}
 
-      {started && !isPreparing && !isPointerLocked && !completed && (
+      {roundReady && !countingDown && !isPointerLocked && (
         <div className="af-game-overlay af-pointer-overlay">
           <section className="af-pointer-prompt" aria-labelledby="af-pointer-title">
             <h2 id="af-pointer-title">
-              {roundStartedRef.current ? (lang === 'kr' ? '일시정지' : 'Paused') : trainingName}
+              {hadPointerLock ? (lang === 'kr' ? '일시정지' : 'Paused') : (lang === 'kr' ? '마우스를 연결해 주세요' : 'Mouse capture needed')}
             </h2>
+            {captureFailed && <p className="af-pointer-note" role="status">
+              {lang === 'kr' ? '브라우저에서 마우스 잠금을 허용하지 않았습니다.' : 'The browser did not allow mouse capture.'}
+            </p>}
             <button type="button">
-              {roundStartedRef.current ? (lang === 'kr' ? '계속하기' : 'Resume') : (lang === 'kr' ? '훈련 시작' : 'Start Training')}
+              {hadPointerLock ? (lang === 'kr' ? '계속하기' : 'Resume') : (lang === 'kr' ? '마우스 연결' : 'Capture Mouse')}
             </button>
           </section>
         </div>
       )}
 
-      {roundReady && isPointerLocked && countdown > 0 && (
-        <div className="af-countdown-overlay">
+      {countingDown && (
+        <div className="af-countdown-overlay" role="status" aria-atomic="true">
           <span>{lang === 'kr' ? '훈련 시작' : 'Round Starts'}</span><strong key={countdown}>{countdown}</strong>
         </div>
       )}
 
       <Crosshair visible={playing} />
 
-      {started && canvasEnabled && (
-        <Suspense fallback={null}>
-          <SkeetTrackingCanvas
-            sensitivity={localSens}
-            dpi={localDpi}
-            active={playing}
-            viewModelActive={playing}
-            onDestroy={handleDestroy}
-            onTrackingScore={handleTrackingScore}
-            ballSpeed={BALL_SPEED_FIXED}
-            ballHP={BALL_HP_FIXED}
-            ballSize={isGridshot ? 0.18 : isClicking ? 0.09 : isStaticSwitching ? 0.16 : isSmoothTracking ? 0.18 : isTracking ? 0.16 : isSwitching ? 0.13 : BALL_SIZE_FIXED}
-            ballColor={BALL_COLOR_FIXED}
-            numBalls={isStaticClicking ? 6 : isDynamicClicking ? 5 : isSwitching || isStaticSwitching ? 4 : isGridshot ? 3 : isTracking ? 1 : BALL_COUNT_FIXED}
-            arcHeightCfg={ARC_HEIGHT_FIXED}
-            statsRef={statsRef}
-            onCanvasReady={handleCanvasReady}
-            onViewModelReady={handleViewModelReady}
-            trainingMode={trainingMode}
-          />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <SkeetTrackingCanvas
+          key={roundId}
+          sensitivity={sensitivity}
+          dpi={dpi}
+          active={playing}
+          viewModelActive={roundReady && isPointerLocked}
+          onDestroy={handleDestroy}
+          onTrackingScore={handleTrackingScore}
+          ballSpeed={BALL_SPEED_FIXED}
+          ballHP={BALL_HP_FIXED}
+          ballSize={isGridshot ? 0.18 : isClicking ? 0.09 : isStaticSwitching ? 0.16 : isSmoothTracking ? 0.18 : isTracking ? 0.16 : isSwitching ? 0.13 : BALL_SIZE_FIXED}
+          ballColor={BALL_COLOR_FIXED}
+          numBalls={isStaticClicking ? 6 : isDynamicClicking ? 5 : isSwitching || isStaticSwitching ? 4 : isGridshot ? 3 : isTracking ? 1 : BALL_COUNT_FIXED}
+          arcHeightCfg={ARC_HEIGHT_FIXED}
+          statsRef={statsRef}
+          onCanvasReady={handleCanvasReady}
+          onViewModelReady={handleViewModelReady}
+          trainingMode={trainingMode}
+        />
+      </Suspense>
     </div>
   )
 }

@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout'
 import { useLanguage } from '../contexts/LanguageContext'
 import { preloadTest1 } from '../routes/preloaders'
+import { requestTrainingPointerLock } from '../utils/trainingEntry'
 
 const DRILLS = [
   {
     id: 1,
+    trainingMode: 'skeet',
     path: '/test1',
     title: { kr: '스키트 트래킹', en: 'Skeet Tracking' },
     desc: {
@@ -22,52 +24,38 @@ const DRILLS = [
   },
 ]
 
-function DrillCard({ drill, dark, lang }) {
-  const [hovered, setHovered] = useState(false)
-
-  const C = {
-    card: dark ? '#111820' : '#ffffff',
-    border: dark ? '#27313A' : '#D7E0E8',
-    borderHover: '#22D3EE',
-    text: dark ? '#F4F7FA' : '#151A21',
-    muted: dark ? '#8A94A3' : '#64717F',
-    tag: dark ? 'rgba(34,211,238,0.12)' : 'rgba(8,145,178,0.1)',
-  }
-
+function DrillCard({ drill, lang }) {
   return (
     <Link
       to={drill.path}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="block w-full text-left rounded-2xl border p-6 transition-all duration-200"
-      style={{
-        background: C.card,
-        borderColor: hovered ? C.borderHover : C.border,
-        boxShadow: hovered ? '0 0 0 1px #22D3EE, 0 8px 32px rgba(34,211,238,0.08)' : 'none',
-        transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
+      onClick={event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        localStorage.setItem('selectedTraining', drill.trainingMode)
+        requestTrainingPointerLock()
       }}
+      className="af-drill-card block w-full text-left border p-6"
     >
       <div className="flex items-start gap-4">
         <div
-          className="flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center"
-          style={{ background: C.tag, color: '#22D3EE' }}
+          className="af-drill-icon flex-shrink-0 w-12 h-12 flex items-center justify-center"
         >
           {drill.icon}
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-base font-bold" style={{ color: C.text }}>{drill.title[lang]}</span>
-            <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: C.tag, color: '#22D3EE' }}>
+            <span className="text-base font-bold">{drill.title[lang]}</span>
+            <span className="af-drill-tag text-xs px-2 py-0.5 rounded-full font-medium">
               {drill.tag}
             </span>
           </div>
-          <p className="text-sm leading-relaxed" style={{ color: C.muted }}>{drill.desc[lang]}</p>
+          <p className="af-drill-desc text-sm leading-relaxed">{drill.desc[lang]}</p>
         </div>
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none"
-          stroke={hovered ? '#22D3EE' : C.muted}
+          stroke="currentColor"
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-          className="flex-shrink-0 mt-1 transition-colors duration-200"
+          className="af-drill-arrow flex-shrink-0 mt-1"
+          aria-hidden="true"
         >
           <polyline points="9 18 15 12 9 6" />
         </svg>
@@ -78,42 +66,19 @@ function DrillCard({ drill, dark, lang }) {
 
 function DrillList() {
   const { lang } = useLanguage()
-  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('themeMode') || 'system')
-
-  const resolveTheme = (mode) => {
-    if (mode === 'system') return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    return mode
-  }
-  const dark = resolveTheme(themeMode) === 'dark'
-
   useEffect(() => {
-    const handler = (e) => setThemeMode(e.detail)
-    window.addEventListener('theme-change', handler)
-    return () => window.removeEventListener('theme-change', handler)
+    preloadTest1().catch(() => {})
   }, [])
-
-  useEffect(() => {
-    preloadTest1()
-  }, [])
-
-  const C = {
-    bg: dark ? '#080B10' : '#F4F7F9',
-    text: dark ? '#F4F7FA' : '#151A21',
-    muted: dark ? '#8A94A3' : '#64717F',
-  }
 
   return (
     <Layout>
-      <div style={{ minHeight: 'calc(100vh - 56px)', background: C.bg }}>
+      <div className="af-drills">
         <div className="max-w-2xl mx-auto px-5 py-16">
           <div className="mb-10">
-            <p className="text-xs font-semibold tracking-widest uppercase mb-2" style={{ color: '#22D3EE' }}>
-              {lang === 'kr' ? '솔로 사격' : 'Solo Shooting'}
-            </p>
-            <h1 className="text-3xl font-black mb-3" style={{ color: C.text }}>
+            <h1 className="text-3xl font-black mb-3">
               {lang === 'kr' ? '사격 모드' : 'Shooting Modes'}
             </h1>
-            <p className="text-sm" style={{ color: C.muted }}>
+            <p className="af-drill-desc text-sm">
               {lang === 'kr' ? '사격 모드를 선택하고 나만의 기록에 도전하세요.' : 'Choose a shooting mode and challenge your own score.'}
             </p>
           </div>
@@ -123,7 +88,6 @@ function DrillList() {
               <DrillCard
                 key={drill.id}
                 drill={drill}
-                dark={dark}
                 lang={lang}
               />
             ))}

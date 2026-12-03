@@ -26,9 +26,6 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
     return mode
   }
   const theme = resolveTheme(themeMode)
-  const dark = theme === 'dark'
-  const accent = isTestPage ? '#f4bb78' : isLobby ? '#f3834c' : '#22D3EE'
-
   /* ── Test fullscreen ─────────────────────────────────────────── */
   const [testActive, setTestActive] = useState(false)
   const [pointerLocked, setPointerLocked] = useState(false)
@@ -47,6 +44,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
   useEffect(() => {
     if (!isTestPage) return
     const handler = () => setPointerLocked(!!document.pointerLockElement)
+    handler()
     document.addEventListener('pointerlockchange', handler)
     return () => document.removeEventListener('pointerlockchange', handler)
   }, [isTestPage])
@@ -94,67 +92,12 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
     return () => { document.body.style.overflow = previousOverflow }
   }, [settingsOpen])
 
-  /* ── Color tokens ────────────────────────────────────────────── */
-  const C = dark ? {
-    bg:        '#080B10',
-    card:      '#111820',
-    border:    '#27313A',
-    divider:   '#202A34',
-    muted:     '#8A94A3',
-    text:      '#F4F7FA',
-    hover:     '#19212B',
-    hoverText: '#F4F7FA',
-    sliderBg:  '#27313A',
-    navBg:     'rgba(8,11,16,0.92)',
-    footerBg:  '#080B10',
-    label:     '#6F7B88',
-  } : {
-    bg:        '#F4F7F9',
-    card:      '#FFFFFF',
-    border:    '#D7E0E8',
-    divider:   '#E4EAF0',
-    muted:     '#64717F',
-    text:      '#151A21',
-    hover:     '#E8F1F5',
-    hoverText: '#151A21',
-    sliderBg:  '#D7E0E8',
-    navBg:     'rgba(244,247,249,0.92)',
-    footerBg:  '#F4F7F9',
-    label:     '#8A94A3',
-  }
-
-  if (isLobby) Object.assign(C, dark
-    ? { card: '#1b1e1b', border: '#34382f', divider: '#34382f', muted: '#9b9e91', text: '#eeeee6', label: '#9b9e91' }
-    : { card: '#f3f2eb', border: '#c7cabe', divider: '#c7cabe', muted: '#63695b', text: '#242a22', label: '#63695b' })
-
-  if (isTestPage) Object.assign(C, {
-    bg: '#0e1511', card: '#151d19', border: '#74877849', divider: '#74877849',
-    muted: '#aab4ad', text: '#f5f4eb', hover: '#27332b', hoverText: '#f5f4eb',
-    sliderBg: '#3e4e42', navBg: '#101814f2', label: '#aab4ad',
-  })
-
-  /* ── Shared row style ────────────────────────────────────────── */
-  const SectionLabel = ({ children }) => (
-    <p className="text-[10px] font-semibold uppercase tracking-widest mb-2" style={{ color: C.label }}>
-      {children}
-    </p>
-  )
-
-  const Divider = () => (
-    <div className="my-4" style={{ height: 1, background: C.divider }} />
-  )
-
   return (
-    <div className={isLobby ? 'af-layout' : undefined} data-theme={theme} data-page={isTestPage ? 'training' : undefined}
-      style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: C.bg, color: C.text }}>
+    <div className="af-layout" data-theme={theme} data-page={isTestPage ? 'training' : undefined}>
       {/* Navbar */}
       <header
-        className={`z-40 border-b backdrop-blur-md transition-[transform,opacity] duration-300 ease-in-out ${
-          isTestPage ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-        }`}
+        className={`af-header${isTestPage ? ' is-training' : isLobby ? ' is-overlay' : ''}`}
         style={{
-          background: C.navBg,
-          borderColor: C.border,
           ...(uiHidden ? {
             transform: showHeader ? 'translateY(0)' : 'translateY(-100%)',
             opacity: showHeader ? 1 : 0,
@@ -179,15 +122,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
               aria-expanded={settingsOpen}
               aria-haspopup="dialog"
               aria-controls="game-settings"
-              className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150"
-              style={{
-                color: settingsOpen ? accent : C.muted,
-                background: settingsOpen
-                  ? (isTestPage ? '#f4bb7820' : isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.1)' : 'rgba(34,211,238,0.08)'))
-                  : 'transparent',
-              }}
-              onMouseEnter={e => { if (!settingsOpen) { e.currentTarget.style.color = C.hoverText; e.currentTarget.style.background = C.hover } }}
-              onMouseLeave={e => { if (!settingsOpen) { e.currentTarget.style.color = C.muted; e.currentTarget.style.background = 'transparent' } }}
+              className="af-icon-control"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3"/>
@@ -200,8 +135,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
               ref={settingsRef}
               id="game-settings"
               aria-labelledby="game-settings-title"
-              className="af-settings-dialog rounded-2xl border shadow-2xl p-4"
-              style={{ background: C.card, borderColor: C.border, color: C.text }}
+              className="af-settings-dialog"
               onClose={() => setSettingsOpen(false)}
               onClick={(event) => {
                 if (event.target !== event.currentTarget) return
@@ -217,7 +151,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                 <button
                   ref={settingsCloseRef}
                   type="button"
-                  className="af-settings-close"
+                  className="af-icon-control"
                   aria-label={lang === 'kr' ? '설정 닫기' : 'Close settings'}
                   onClick={() => setSettingsOpen(false)}
                 >
@@ -227,10 +161,10 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                 </button>
               </div>
 
-              <Divider />
+              <div className="af-settings-divider" />
 
               {/* ① 언어 */}
-              <SectionLabel>{lang === 'kr' ? '언어' : 'Language'}</SectionLabel>
+              <p className="af-settings-label">{lang === 'kr' ? '언어' : 'Language'}</p>
               <div className="flex gap-2">
                 {['kr', 'en'].map((l) => (
                   <button
@@ -238,22 +172,17 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                     type="button"
                     onClick={() => setLang(l)}
                     aria-pressed={lang === l}
-                    className="flex-1 py-1.5 rounded-xl text-xs font-bold border transition-all"
-                    style={{
-                      background: lang === l ? accent : 'transparent',
-                      borderColor: lang === l ? accent : C.border,
-                      color: lang === l ? '#071013' : C.muted,
-                    }}
+                    className="af-settings-option"
                   >
                     {l.toUpperCase()}
                   </button>
                 ))}
               </div>
 
-              <Divider />
+              <div className="af-settings-divider" />
 
               {/* ② 조준선 */}
-              <SectionLabel>{t.crosshairLabel}</SectionLabel>
+              <p className="af-settings-label">{t.crosshairLabel}</p>
               <div className="flex gap-2">
                 {CROSSHAIR_OPTIONS.map((opt) => (
                   <button
@@ -263,34 +192,26 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                     title={opt.label}
                     aria-label={opt.label}
                     aria-pressed={crosshair === opt.key}
-                    className="flex-1 aspect-square rounded-xl flex items-center justify-center border transition-all"
-                    style={{
-                      background: crosshair === opt.key
-                        ? (isTestPage ? '#f4bb7820' : isLobby ? 'rgba(243,131,76,0.12)' : (dark ? 'rgba(34,211,238,0.15)' : 'rgba(34,211,238,0.1)'))
-                        : 'transparent',
-                      borderColor: crosshair === opt.key ? accent : C.border,
-                      padding: '6px',
-                    }}
+                    className="af-settings-option is-preview"
                   >
-                    <span className="w-5 h-5 flex items-center justify-center"
-                      style={{ background: '#080B10', borderRadius: 6, width: 28, height: 28 }}>
+                    <span>
                       {opt.preview}
                     </span>
                   </button>
                 ))}
               </div>
 
-              <Divider />
+              <div className="af-settings-divider" />
 
               {/* ③ 효과음 */}
-              <SectionLabel>{t.soundLabel}</SectionLabel>
+              <p className="af-settings-label">{t.soundLabel}</p>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setVolumeState(volume === 0 ? 0.7 : 0)}
                   aria-label={lang === 'kr' ? '효과음 음소거' : 'Mute sound effects'}
                   aria-pressed={volume === 0}
-                  style={{ color: volume === 0 ? accent : C.muted, flexShrink: 0 }}
+                  className="af-icon-control"
                 >
                   {volume === 0 ? (
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -305,22 +226,14 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                   )}
                 </button>
 
-                <div className="relative flex-1 h-5 flex items-center">
-                  <div className="absolute w-full h-1 rounded-full" style={{ background: C.sliderBg }} />
-                  <div className="absolute h-1 rounded-full" style={{ width: `${volume * 100}%`, background: accent }} />
-                  <input
-                    type="range" min="0" max="1" step="0.01" value={volume}
-                    aria-label={t.soundLabel}
-                    onChange={(e) => setVolumeState(parseFloat(e.target.value))}
-                    className="absolute w-full h-full opacity-0 cursor-pointer"
-                  />
-                  <div
-                    className="absolute w-3.5 h-3.5 rounded-full shadow-md border-2 border-white pointer-events-none"
-                    style={{ left: `calc(${volume * 100}% - 7px)`, background: accent }}
-                  />
-                </div>
+                <input
+                  type="range" min="0" max="1" step="0.01" value={volume}
+                  aria-label={t.soundLabel}
+                  onChange={(e) => setVolumeState(parseFloat(e.target.value))}
+                  className="af-settings-volume"
+                />
 
-                <span className="text-xs font-bold tabular-nums w-8 text-right" style={{ color: volume === 0 ? C.muted : accent, flexShrink: 0 }}>
+                <span className="af-settings-percent">
                   {volume === 0 ? 'OFF' : `${Math.round(volume * 100)}%`}
                 </span>
               </div>
@@ -342,12 +255,10 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
 
       {/* Footer */}
       {!isLobby && <footer
-        className={`border-t transition-[transform,opacity] duration-300 ease-in-out ${
+        className={`af-layout-footer transition-[transform,opacity] duration-300 ease-in-out ${
           isTestPage ? 'fixed bottom-0 left-0 right-0 z-40' : ''
         }`}
         style={{
-          background: C.footerBg,
-          borderColor: C.border,
           ...(uiHidden ? {
             transform: showFooter ? 'translateY(0)' : 'translateY(100%)',
             opacity: showFooter ? 1 : 0,
@@ -355,7 +266,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
         }}
       >
         <div className="max-w-6xl mx-auto px-5 h-12 flex items-center justify-center">
-          <span className="text-xs" style={{ color: C.muted }}>{isLobby ? '© 2026 AIMFORGE / EVERY SHOT COUNTS.' : '© 2026 AimForge'}</span>
+          <span className="text-xs">© 2026 AimForge</span>
         </div>
       </footer>}
     </div>

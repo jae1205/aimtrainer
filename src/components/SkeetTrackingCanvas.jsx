@@ -605,12 +605,12 @@ function Scene({
     <>
       <PlayerController sensitivityMultiplier={sensitivity} dpi={dpi} />
       <RangeStaticBatch />
-      <hemisphereLight args={['#e7ecf0', '#514c3f', 1.75]} />
-      <directionalLight position={[-2.5, 5.4, 1]} intensity={1.35} color="#e9edf3" />
-      <pointLight position={usesSwitchingArena ? [-4.42, 4.11, -3.4] : [-3.12, 4.11, -5.1]}
-        intensity={30} color="#fff0d5" distance={16} />
-      <pointLight position={usesSwitchingArena ? [4.42, 4.11, -13.6] : [3.12, 4.11, -10.3]}
-        intensity={38} color="#e4ebf2" distance={18} />
+      <hemisphereLight args={['#e2e7e3', '#5c5548', 1.22]} />
+      <directionalLight position={[-2.5, 5.4, 1]} intensity={0.73} color="#e8ece8" />
+      <pointLight position={usesSwitchingArena ? [-4.42, 4.09, -4.8] : [-3.12, 4.09, -4.3]}
+        intensity={18} color="#fae6c6" distance={16} />
+      <pointLight position={usesSwitchingArena ? [4.42, 4.09, -12.8] : [3.12, 4.09, -10.7]}
+        intensity={21} color="#e1ebe5" distance={18} />
       <RangeArchitecture
         opening={usesSwitchingArena ? null : targetWindow}
         wide={isClicking}
@@ -697,11 +697,11 @@ function SkeetTrackingCanvas({
       camera={CAMERA_CONFIG}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping
-        gl.toneMappingExposure = 1.08
+        gl.toneMappingExposure = 1.03
         onCanvasReady?.()
       }}
     >
-      <color attach="background" args={['#1f2722']} />
+      <color attach="background" args={['#181e1b']} />
       <RangeAntialiasing />
       <AimController active={active && viewModelActive} aimRef={aimRef} />
       <MemoScene

@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useMemo } from 'react'
-import { Instance, Instances } from '@react-three/drei'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -52,11 +51,83 @@ export function Surface({ position, rotation, size, color, roughness = 0.98 }) {
   </mesh>
 }
 
-export function Block({ position, size, color, metalness = 0.08, roughness = 0.87 }) {
+export function CurvedShell({ halfWidth, floor, ceiling, front, rear, colors }) {
+  const texture = useContext(SurfaceContext)
+  const geometry = useMemo(() => {
+    const radius = 0.78
+    const floorColor = new THREE.Color(colors.floor)
+    const wallColor = new THREE.Color(colors.wall)
+    const ceilingColor = new THREE.Color(colors.ceiling)
+    const corners = [
+      [halfWidth - radius, floor + radius, -Math.PI / 2, floorColor, wallColor],
+      [halfWidth - radius, ceiling - radius, 0, wallColor, ceilingColor],
+      [-halfWidth + radius, ceiling - radius, Math.PI / 2, ceilingColor, wallColor],
+      [-halfWidth + radius, floor + radius, Math.PI, wallColor, floorColor],
+    ]
+    const perimeter = []
+    const segments = 8
+    for (const [centerX, centerY, start, fromColor, toColor] of corners) {
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments
+        const angle = start + t * Math.PI / 2
+        const x = Math.cos(angle)
+        const y = Math.sin(angle)
+        perimeter.push({
+          x: centerX + radius * x,
+          y: centerY + radius * y,
+          nx: -x,
+          ny: -y,
+          color: fromColor.clone().lerp(toColor, t),
+        })
+      }
+    }
+    perimeter.push(perimeter[0])
+
+    // One continuous inward-facing mesh removes the seams between wall,
+    // floor and ceiling. Each arc meets the flat surfaces with the same normal.
+    const positions = []
+    const normals = []
+    const tints = []
+    const uvs = []
+    const indices = []
+    const perimeterLength = perimeter.reduce((sum, point, index) => {
+      const previous = perimeter[index - 1]
+      return previous ? sum + Math.hypot(point.x - previous.x, point.y - previous.y) : sum
+    }, 0)
+    const tilesPerMeter = Math.round(perimeterLength / 5) / perimeterLength
+    let length = 0
+    for (let i = 0; i < perimeter.length; i++) {
+      const { x, y, nx, ny, color } = perimeter[i]
+      const previous = perimeter[i - 1]
+      if (previous) length += Math.hypot(x - previous.x, y - previous.y)
+      positions.push(x, y, front, x, y, rear)
+      normals.push(nx, ny, 0, nx, ny, 0)
+      tints.push(color.r, color.g, color.b, color.r, color.g, color.b)
+      uvs.push(length * tilesPerMeter, 0, length * tilesPerMeter, (rear - front) / 5)
+      if (previous) {
+        const j = i * 2
+        indices.push(j - 2, j - 1, j, j, j - 1, j + 1)
+      }
+    }
+    const shell = new THREE.BufferGeometry()
+    shell.setIndex(indices)
+    shell.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+    shell.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+    shell.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3))
+    shell.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+    return shell
+  }, [halfWidth, floor, ceiling, front, rear, colors])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return <mesh name="rounded-range-shell" geometry={geometry}>
+    <meshStandardMaterial map={texture} roughness={0.96} vertexColors />
+  </mesh>
+}
+
+export function Block({ position, size, color, metalness = 0.08, roughness = 0.87, radius = 0.026 }) {
   const texture = useContext(SurfaceContext)
   const [width, height, depth] = size
-  const geometry = useMemo(() => new RoundedBoxGeometry(width, height, depth, 1,
-    Math.min(0.026, width * 0.18, height * 0.18, depth * 0.18)), [width, height, depth])
+  const geometry = useMemo(() => new RoundedBoxGeometry(width, height, depth, radius > 0.04 ? 2 : 1,
+    Math.min(radius, width * 0.4, height * 0.4, depth * 0.4)), [width, height, depth, radius])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} position={position}>
@@ -72,20 +143,6 @@ export function Strip({ position, size, color = '#ead5b2' }) {
       <boxGeometry args={size} />
       <meshBasicMaterial color={color} toneMapped={false} />
     </mesh>
-  )
-}
-
-export function RepeatedBlocks({ items, color }) {
-  const texture = useContext(SurfaceContext)
-  return (
-    <Instances limit={items.length} range={items.length} frames={1}>
-      <boxGeometry />
-      <meshStandardMaterial color={color} roughness={0.87} metalness={0.08}
-        map={texture} />
-      {items.map(({ position, size }, i) => (
-        <Instance key={i} position={position} scale={size} />
-      ))}
-    </Instances>
   )
 }
 

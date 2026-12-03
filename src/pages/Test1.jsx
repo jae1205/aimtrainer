@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback } from 'react'
 import Layout from '../components/Layout'
 import { preloadSkeetTracking } from '../routes/preloaders'
 import { useLanguage } from '../contexts/LanguageContext'
+import { readTrainingSetup } from '../utils/trainingEntry'
 import './Test1.css'
 
 const SkeetTrackingSim = lazy(preloadSkeetTracking)
@@ -19,8 +20,7 @@ function TrainingLoading() {
 }
 
 function Test1() {
-  const userSetup = JSON.parse(localStorage.getItem('userSetup') || '{"dpi":800,"valorantSens":0.5,"eDPI":400}')
-  const sensitivityMultiplier = userSetup.valorantSens
+  const { dpi, valorantSens: sensitivityMultiplier } = readTrainingSetup()
   const trainingMode = localStorage.getItem('selectedTraining') || 'skeet'
 
   const handleComplete = useCallback((data) => {
@@ -34,6 +34,7 @@ function Test1() {
           <SkeetTrackingSim
             onComplete={handleComplete}
             sensitivity={sensitivityMultiplier}
+            dpi={dpi}
             trainingMode={trainingMode}
           />
         </Suspense>
