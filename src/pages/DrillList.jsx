@@ -33,7 +33,7 @@ function DrillCard({ drill, lang }) {
         localStorage.setItem('selectedTraining', drill.trainingMode)
         requestTrainingPointerLock()
       }}
-      className="af-drill-card block w-full text-left border p-6"
+      className="af-drill-card block w-full text-left p-6"
     >
       <div className="flex items-start gap-4">
         <div

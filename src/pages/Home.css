@@ -12,10 +12,9 @@
 .af-world-shop {
   background-image: url('/aimforge-shop-hover-v1.png');
   opacity: 0;
-  transform: scale(1.012);
-  transition: opacity .35s ease, transform .7s ease;
+  transition: opacity .24s ease-out;
 }
-.af-world-shop.is-visible { opacity: 1; transform: scale(1); }
+.af-world-shop.is-visible { opacity: 1; }
 .af-world-shade {
   position: absolute;
   inset: 0;
@@ -38,7 +37,6 @@
   justify-content: center;
   min-height: clamp(200px, 35vh, 480px);
   max-width: 670px;
-  animation: af-reveal .24s ease-out both;
 }
 .af-stage-heading h1 {
   margin: 0 0 13px;
@@ -55,37 +53,38 @@
   font-size: clamp(13px, 1.4vw, 17px);
   line-height: 1.6;
 }
-.af-mode-section { width: 100%; max-width: 880px; margin-inline: auto; }
-.af-mode-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.af-mode-option, .af-shop-button {
+.af-lobby-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 520px);
+  margin-inline: auto;
+}
+.af-lobby-action {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   min-width: 0;
-  min-height: 80px;
-  padding: 13px;
+  min-height: 72px;
+  padding: 12px 16px;
   text-align: left;
-  border: 1px solid var(--af-border);
   border-radius: var(--af-panel-radius);
   color: var(--af-text);
-  background: #18231ff5;
+  background: var(--af-panel);
   cursor: pointer;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease;
 }
-.af-mode-option:disabled { color: var(--af-muted); background: #101a17d9; cursor: not-allowed; }
-.af-mode-option:is(:hover, :focus-visible):not(:disabled), .af-shop-button:is(:hover, :focus-visible) {
-  border-color: var(--af-accent-line);
-  background: var(--af-raised);
-  transform: translateY(-2px);
+.af-lobby-action > svg { width: 27px; height: 27px; flex: 0 0 auto; color: var(--af-accent); }
+.af-lobby-action-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.af-lobby-action-copy strong { font-size: 14px; font-weight: 760; line-height: 1.25; word-break: keep-all; }
+.af-lobby-action-copy > span { color: var(--af-muted); font-size: 11px; line-height: 1.2; }
+.af-lobby-action-arrow { margin-left: auto; color: var(--af-muted); font-size: 18px; line-height: 1; }
+.af-lobby-action,
+.af-setup button,
+.af-training-select button {
+  transition: background-color var(--af-control-motion), color var(--af-control-motion);
 }
-.af-mode-option > svg, .af-shop-button > svg { width: 27px; height: 27px; flex-shrink: 0; color: var(--af-accent); }
-.af-mode-option:disabled > svg { color: var(--af-muted); }
-.af-mode-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.af-mode-copy strong { font-size: 13px; font-weight: 760; line-height: 1.25; word-break: keep-all; }
-.af-mode-copy > span { color: var(--af-muted); font-size: 10px; line-height: 1.2; }
-.af-mode-indicator { margin-left: auto; color: var(--af-muted); }
-.af-mode-indicator svg { width: 13px; height: 13px; }
-.af-mode-enter { color: var(--af-accent); font-size: 18px; line-height: 1; }
+.af-lobby-action:hover { background: var(--af-hover); }
+.af-lobby-action:active { background: var(--af-pressed); }
 .af-setup {
   margin: auto;
   padding: 0;
@@ -111,14 +110,14 @@
   padding: 0;
   flex: 0 0 auto;
   color: var(--af-muted);
-  border: 1px solid var(--af-border);
   border-radius: var(--af-radius);
-  background: var(--af-bg);
+  background: transparent;
   font-size: 21px;
   line-height: 1;
   cursor: pointer;
 }
-.af-setup-heading button:hover, .af-training-close:hover { color: var(--af-accent); background: var(--af-hover); }
+.af-setup-heading button:hover, .af-training-close:hover { color: var(--af-accent); }
+.af-setup-heading button:active, .af-training-close:active { color: var(--af-text); }
 .af-setup-heading + .af-setting-block { margin-top: 14px; }
 .af-setting-block {
   margin-bottom: 8px;
@@ -131,23 +130,21 @@
 .af-setup label { color: var(--af-text); font-size: 12px; font-weight: 700; }
 .af-setup input, .af-presets button, .af-sens-input button {
   color: var(--af-text);
-  border: 1px solid var(--af-border);
   border-radius: var(--af-radius);
   background: var(--af-bg);
-  transition: background .18s ease, border-color .18s ease;
 }
-.af-setup input { width: 100%; height: 39px; padding: 0 11px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.af-setup input:focus { border-color: var(--af-accent-line); }
+.af-setup input { width: 100%; height: 39px; padding: 0 11px; border: 1px solid var(--af-border); font-size: 15px; font-variant-numeric: tabular-nums; }
 .af-number-input { position: relative; }
 .af-number-input input { padding-right: 52px; }
 .af-number-input > span { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--af-muted); font-size: 10px; pointer-events: none; }
 .af-presets { display: flex; gap: 6px; margin-bottom: 7px; }
 .af-presets button { flex: 1; min-height: 31px; font-size: 11px; font-weight: 680; cursor: pointer; }
-.af-presets button:is(:hover, [aria-pressed="true"]), .af-sens-input button:hover, .af-training-setup-button:hover {
-  color: var(--af-accent);
-  border-color: var(--af-accent-line);
-  background: var(--af-accent-tint);
+.af-presets button:hover, .af-sens-input button:hover, .af-training-setup-button:hover {
+  color: var(--af-text);
+  background: var(--af-hover);
 }
+.af-presets button:active, .af-sens-input button:active, .af-training-setup-button:active { background: var(--af-pressed); }
+.af-presets button[aria-pressed="true"] { background: var(--af-selected); color: var(--af-text); }
 .af-sensitivity { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; color: var(--af-muted); font-size: 10px; }
 .af-sensitivity > span { min-height: 50px; padding: 7px 9px; border: 1px solid var(--af-border); border-radius: var(--af-radius); background: var(--af-bg); }
 .af-sensitivity strong { display: block; color: var(--af-text); font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; }
@@ -158,7 +155,7 @@
 .af-button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   width: 100%;
   min-height: 44px;
   padding: 0 15px;
@@ -168,10 +165,9 @@
   font-size: 13px;
   font-weight: 750;
   cursor: pointer;
-  transition: background .18s ease;
 }
 .af-button:hover:not(:disabled) { background: var(--af-accent-hover); }
-.af-button > span[aria-hidden="true"] { font-size: 19px; }
+.af-button:active:not(:disabled) { background: var(--af-accent-pressed); }
 .af-button:disabled { opacity: .45; cursor: not-allowed; }
 .af-training-select { margin: auto; padding: 0; width: min(1100px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; }
 .af-training-select-panel { padding: 0 20px 20px; }
@@ -181,7 +177,6 @@
 .af-training-setup-button {
   min-height: 34px;
   padding: 0 10px;
-  border: 1px solid var(--af-border);
   border-radius: var(--af-radius);
   color: var(--af-muted);
   background: var(--af-bg);
@@ -198,33 +193,31 @@
   gap: 8px;
   align-content: space-between;
   text-align: left;
-  border: 1px solid var(--af-border);
   border-radius: var(--af-radius);
   color: var(--af-text);
   background: var(--af-raised);
   cursor: pointer;
-  transition: background .18s ease, border-color .18s ease;
 }
-.af-training-grid > button:is(:hover, :focus-visible) { border-color: var(--af-accent-line); background: var(--af-hover); }
+.af-training-grid > button:hover { background: var(--af-hover); }
+.af-training-grid > button:active { background: var(--af-pressed); }
 .af-training-card-copy { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
 .af-training-card-copy strong { font-size: 15px; font-weight: 760; line-height: 1.25; }
 .af-training-card-copy small { color: var(--af-muted); font-size: 11px; line-height: 1.4; word-break: keep-all; }
 .af-training-time { align-self: end; color: var(--af-muted); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.af-training-enter { color: var(--af-accent); font-size: 18px; line-height: 1; }
-@keyframes af-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+.af-training-enter { color: var(--af-muted); font-size: 18px; line-height: 1; }
 @media (max-width: 950px) { .af-training-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
-  .af-mode-picker, .af-training-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .af-training-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .af-world-image { background-position: 57% center; }
-  .af-mode-option, .af-shop-button { min-height: 67px; }
+  .af-lobby-action { min-height: 64px; }
 }
 @media (max-width: 480px) {
   .af-game-stage { gap: 24px; }
   .af-world-image { background-position: 61% center; }
-  .af-mode-picker, .af-training-grid { gap: 7px; }
-  .af-mode-option, .af-shop-button { gap: 8px; padding: 8px; }
-  .af-mode-option > svg, .af-shop-button > svg { width: 22px; height: 22px; }
-  .af-mode-indicator { display: none; }
+  .af-lobby-actions, .af-training-grid { gap: 7px; }
+  .af-lobby-action { gap: 8px; padding: 9px; }
+  .af-lobby-action > svg { width: 22px; height: 22px; }
+  .af-lobby-action-arrow { display: none; }
   .af-training-select-panel { padding: 0 12px 12px; }
   .af-training-select-heading { margin-inline: -12px; padding-inline: 12px; }
   .af-training-grid > button { min-height: 112px; padding: 10px; }

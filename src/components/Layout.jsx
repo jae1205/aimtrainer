@@ -151,7 +151,7 @@ function Layout({ children, isTestPage = false, isLobby = false }) {
                 <button
                   ref={settingsCloseRef}
                   type="button"
-                  className="af-icon-control"
+                  className="af-icon-control is-close"
                   aria-label={lang === 'kr' ? '설정 닫기' : 'Close settings'}
                   onClick={() => setSettingsOpen(false)}
                 >

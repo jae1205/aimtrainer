@@ -8,21 +8,15 @@ import './Home.css'
 
 const COPY = {
   kr: {
-    titles: ['사격장', '스코어 매치', '랭크 아레나'],
-    subtitles: ['60초 동안 최대한 많은 타겟을 처치하세요.', '각자의 타겟, 점수로 승부.', '같은 조건에서 증명하는 실력.'],
-    modes: ['솔로 사격', '스코어 매치', '랭크 아레나'],
-    play: '플레이', shop: '상점', shopSubtitle: '장비와 스타일을 준비하세요.', preview: '스킨', soon: '준비 중', selected: '선택됨', modeLabel: '플레이 모드',
-    round: '60초 · 입장 가능', ready: '입장 가능',
+    rangeTitle: '사격장', rangeSubtitle: '60초 동안 최대한 많은 타겟을 처치하세요.',
+    solo: '솔로 사격', round: '60초 훈련', shop: '상점', shopSubtitle: '장비와 스타일을 준비하세요.', preview: '스킨', actions: '사격장 및 상점',
     setup: '감도 설정', dpi: '마우스 DPI', sens: '인게임 감도', close: '닫기', confirm: '저장',
     trainingSelect: '훈련 선택', skeet: '스키트', gridshot: '그리드', tracking: '랜덤 트래킹', smoothTracking: '규칙 트래킹', switching: '동적 스위칭', staticSwitching: '정적 스위칭', dynamicClicking: '동적 클리킹', staticClicking: '정적 클리킹',
     skeetDescription: '움직이는 타겟을 끝까지 추적하세요.', gridshotDescription: '나타나는 3개의 타겟을 빠르게 처치하세요.', trackingDescription: '랜덤하게 움직이는 공을 최대한 오래 따라가세요.', smoothTrackingDescription: '부채꼴로 이동하는 세로 타겟을 따라가세요.', switchingDescription: '움직이는 타겟의 머리를 한 발로 맞추고 빠르게 전환하세요.', staticSwitchingDescription: '고정된 타겟 4개를 한 발씩 맞히고 빠르게 전환하세요.', dynamicClickingDescription: '움직이는 작은 타겟 5개를 정확히 맞히세요.', staticClickingDescription: '고정된 작은 타겟 6개를 빠르게 맞히세요.',
   },
   en: {
-    titles: ['FIRING RANGE', 'SCORE MATCH', 'RANKED ARENA'],
-    subtitles: ['Eliminate as many targets as possible in 60 seconds.', 'Your own targets. A shared scoreboard.', 'Equal conditions. A rank earned by skill.'],
-    modes: ['Solo range', 'Score match', 'Ranked arena'],
-    play: 'PLAY', shop: 'STORE', shopSubtitle: 'Prepare your gear and style.', preview: 'SKINS', soon: 'Coming soon', selected: 'Selected', modeLabel: 'Game mode',
-    round: '60 sec · Ready', ready: 'Ready to play',
+    rangeTitle: 'FIRING RANGE', rangeSubtitle: 'Eliminate as many targets as possible in 60 seconds.',
+    solo: 'Solo range', round: '60-second drills', shop: 'STORE', shopSubtitle: 'Prepare your gear and style.', preview: 'Skins', actions: 'Range and store',
     setup: 'Sensitivity', dpi: 'MOUSE DPI', sens: 'IN-GAME SENSITIVITY', close: 'Close', confirm: 'Save Settings',
     trainingSelect: 'SELECT TRAINING', skeet: 'SKEET', gridshot: 'GRID', tracking: 'RANDOM TRACKING', smoothTracking: 'SMOOTH TRACKING', switching: 'DYNAMIC SWITCHING', staticSwitching: 'STATIC SWITCHING', dynamicClicking: 'DYNAMIC CLICKING', staticClicking: 'STATIC CLICKING',
     skeetDescription: 'Track moving targets through their full path.', gridshotDescription: 'Eliminate three targets as quickly as possible.', trackingDescription: 'Stay on the randomly moving target for as long as possible.', smoothTrackingDescription: 'Follow a tall target across a sweeping arc.', switchingDescription: 'Land one headshot on a moving target, then switch quickly.', staticSwitchingDescription: 'One-shot four stationary targets and switch quickly.', dynamicClickingDescription: 'Hit five small moving targets precisely.', staticClickingDescription: 'Hit six small stationary targets quickly.',
@@ -55,7 +49,7 @@ function SetupModal({ copy, onClose, onConfirm }) {
         <div className="af-sens-input"><button type="button" aria-label={`${copy.sens} −0.01`} onClick={() => stepSens(-0.01)}>−</button><input id="player-sens" type="number" min="0.01" max="10" step="0.01" required value={setup.valorantSens} onChange={e => setSetup({ ...setup, valorantSens: e.target.value })} /><button type="button" aria-label={`${copy.sens} +0.01`} onClick={() => stepSens(0.01)}>+</button></div>
       </div>
       <div className="af-sensitivity"><span>eDPI <strong>{eDPI}</strong></span><span>cm/360° <strong>{valid ? (360 / (setup.valorantSens * 0.07 * setup.dpi / 2.54)).toFixed(1) : '—'}</strong></span><span>{t.level}<strong className="af-sens-level">{valid ? t.sensLevels[sensLevel] : '—'}</strong></span></div>
-      <button className="af-button" type="submit" disabled={!valid}><span>{copy.confirm}</span><span aria-hidden="true">→</span></button>
+      <button className="af-button" type="submit" disabled={!valid}>{copy.confirm}</button>
     </form>
   </dialog>
 }
@@ -142,9 +136,11 @@ function TrainingSelectModal({ copy, onClose, onSelect, onSetup }) {
   </dialog>
 }
 
-function ModeIcon({ type }) {
+function LobbyIcon({ shop = false }) {
   return <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-    {type === 'solo' ? <><circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="5"/><path d="M24 3v12m0 18v12M3 24h12m18 0h12"/></> : type === 'match' ? <><path d="m6 10 14 14L6 38M42 10 28 24l14 14M15 8l9 9 9-9M15 40l9-9 9 9"/></> : type === 'shop' ? <><path d="M8 17h32l-2 25H10Z"/><path d="M17 19v-5a7 7 0 0 1 14 0v5"/></> : <><path d="m24 4 16 7v13L24 44 8 24V11Z"/><path d="m16 27 8-14 8 14-8-4Z"/></>}
+    {shop
+      ? <><path d="M8 17h32l-2 25H10Z"/><path d="M17 19v-5a7 7 0 0 1 14 0v5"/></>
+      : <><circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="5"/><path d="M24 3v12m0 18v12M3 24h12m18 0h12"/></>}
   </svg>
 }
 
@@ -154,17 +150,9 @@ export default function Home() {
   const navigate = useNavigate()
   const [showSetup, setShowSetup] = useState(false)
   const [showTrainingSelect, setShowTrainingSelect] = useState(false)
-  const [activeMode, setActiveMode] = useState(0)
   const [shopPreview, setShopPreview] = useState(false)
-  const modeTypes = ['solo', 'match', 'rank']
-  const handleModePreview = (index) => {
-    if (index > 0) return
-    setActiveMode(index)
+  const enterRange = () => {
     setShopPreview(false)
-  }
-  const handleModeEnter = (index) => {
-    handleModePreview(index)
-    localStorage.setItem('selectedGameMode', modeTypes[index])
     preloadTest1().catch(() => {})
     preloadSkeetTracking().catch(() => {})
     setShowTrainingSelect(true)
@@ -190,28 +178,27 @@ export default function Home() {
         <div className="af-world-shade" />
       </div>
       <section className="af-game-stage" aria-labelledby="lobby-title">
-        <div className="af-stage-heading" key={shopPreview ? 'shop' : activeMode}>
-          <h1 id="lobby-title">{shopPreview ? c.shop : c.titles[activeMode]}</h1>
-          <p className="af-stage-subtitle">{shopPreview ? c.shopSubtitle : c.subtitles[activeMode]}</p>
+        <div className="af-stage-heading">
+          <h1 id="lobby-title">{shopPreview ? c.shop : c.rangeTitle}</h1>
+          <p className="af-stage-subtitle">{shopPreview ? c.shopSubtitle : c.rangeSubtitle}</p>
         </div>
-        <div className="af-lobby-controls">
-          <div className="af-mode-section">
-            <div className="af-mode-picker" role="group" aria-label={c.modeLabel}>
-              {modeTypes.map((type, index) => <button key={type} className="af-mode-option" disabled={index > 0} onMouseEnter={() => handleModePreview(index)} onFocus={() => handleModePreview(index)} onClick={() => handleModeEnter(index)}>
-                <ModeIcon type={type} />
-                <span className="af-mode-copy"><strong>{c.modes[index]}</strong><span>{index === 0 ? '60 SEC' : c.soon}</span></span>
-                <span className={`af-mode-indicator ${index === 0 ? 'af-mode-enter' : ''}`} aria-hidden="true">{index === 0 ? '→' : <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="3.5" y="7" width="9" height="7" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>}</span>
-              </button>)}
-              <button className="af-shop-button" type="button"
-                onMouseEnter={() => setShopPreview(true)}
-                onFocus={() => setShopPreview(true)}
-                onClick={() => navigate('/shop')}>
-                <ModeIcon type="shop" />
-                <span className="af-mode-copy"><strong>{c.shop}</strong><span>{c.preview}</span></span>
-                <span className="af-mode-indicator af-mode-enter" aria-hidden="true">→</span>
-              </button>
-            </div>
-          </div>
+        <div className="af-lobby-actions" role="group" aria-label={c.actions}>
+          <button className="af-lobby-action" type="button"
+            onMouseEnter={() => setShopPreview(false)}
+            onFocus={() => setShopPreview(false)}
+            onClick={enterRange}>
+            <LobbyIcon />
+            <span className="af-lobby-action-copy"><strong>{c.solo}</strong><span>{c.round}</span></span>
+            <span className="af-lobby-action-arrow" aria-hidden="true">→</span>
+          </button>
+          <button className="af-lobby-action" type="button"
+            onMouseEnter={() => setShopPreview(true)}
+            onFocus={() => setShopPreview(true)}
+            onClick={() => navigate('/shop')}>
+            <LobbyIcon shop />
+            <span className="af-lobby-action-copy"><strong>{c.shop}</strong><span>{c.preview}</span></span>
+            <span className="af-lobby-action-arrow" aria-hidden="true">→</span>
+          </button>
         </div>
       </section>
     </div>

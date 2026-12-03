@@ -137,15 +137,26 @@
 .af-pointer-note { max-width: 34ch; margin: -12px auto 0; color: var(--af-muted); font-size: 12px; line-height: 1.45; }
 .af-pointer-prompt button, .af-result-actions button {
   min-height: 44px;
-  border: 1px solid transparent;
+  padding-inline: 12px;
+  border: 0;
   border-radius: var(--af-radius);
   cursor: pointer;
   font-size: 13px;
   font-weight: 750;
-  transition: background .16s, border-color .16s;
+  transition: background-color var(--af-control-motion);
 }
-.af-pointer-prompt button, .af-result-primary { color: var(--af-on-accent); background: var(--af-accent); }
-.af-pointer-prompt button:hover, .af-result-primary:hover { background: var(--af-accent-hover); }
+.af-pointer-prompt button, .af-result-primary { color: var(--af-on-accent); background-color: var(--af-accent); }
+.af-result-secondary { color: var(--af-text); background-color: var(--af-raised); }
+@media (hover: hover) {
+  .af-pointer-prompt button:hover, .af-result-primary:hover {
+    background-color: var(--af-accent-hover);
+  }
+  .af-result-secondary:hover { background-color: var(--af-hover); }
+}
+.af-pointer-prompt button:active, .af-result-primary:active {
+  background-color: var(--af-accent-pressed);
+}
+.af-result-secondary:active { background-color: var(--af-pressed); }
 .af-countdown-overlay {
   position: absolute;
   inset: 0;
@@ -191,8 +202,6 @@
 .af-result-grid strong { font-size: 20px; font-weight: 780; }
 .af-result-grid small { color: var(--af-muted); font-size: 9px; }
 .af-result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 15px; }
-.af-result-actions .af-result-secondary { color: var(--af-text); border-color: var(--af-border); background: var(--af-raised); }
-.af-result-actions .af-result-secondary:hover { background: var(--af-hover); }
 
 @keyframes af-game-spin { to { transform: rotate(360deg); } }
 @keyframes af-countdown-in { from { opacity: .55; transform: scale(1.10); } }
