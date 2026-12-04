@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { createRoot, extend } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CLICKING_WINDOW, CLICKING_BOUNDS } from '../../src/utils/clickingTargets.js'
+import { SWITCHING_BOUNDS } from '../../src/utils/switchingTarget.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 globalThis.document = {
@@ -31,7 +32,7 @@ const modes = [
   ['tracking', { opening: TARGET_WINDOW }],
   ['smoothTracking', { switching: true, subtitle: 'SMOOTH TRACKING' }],
   ['switching', { switching: true, subtitle: 'SWITCHING BAY' }],
-  ['staticSwitching', { switching: true, subtitle: 'STATIC SWITCHING' }],
+  ['staticSwitching', { switching: true, subtitle: 'STATIC SWITCHING', paneledEndWall: true }],
   ['dynamicClicking', { wide: true, opening: CLICKING_WINDOW }],
   ['staticClicking', { wide: true, opening: CLICKING_WINDOW }],
 ]
@@ -82,6 +83,30 @@ function assertMirroredLighting(scene, mode) {
   assert.ok(!lights.some(light => light.castShadow), `${mode}: no extra shadow render passes`)
 }
 
+function assertStaticSwitchingWall(scene, mode, meshes) {
+  const wall = scene.getObjectByName('paneled-end-wall')
+  assert.equal(Boolean(wall), mode === 'staticSwitching', `${mode}: paneled wall is exclusive to static switching`)
+  if (!wall) return
+
+  const { minX, maxX, minY, maxY, minZ, maxZ } = SWITCHING_BOUNDS
+  assert.ok(new THREE.Box3().setFromObject(wall).max.z < minZ, 'The whole wall sits behind the target volume')
+  const middleY = (minY + maxY) / 2
+  const ys = [minY, middleY, maxY]
+  for (const x of [minX, 0, maxX]) for (const y of ys) for (const z of [minZ, (minZ + maxZ) / 2, maxZ]) {
+    direction.set(x, y, z).sub(eye)
+    const targetDistance = direction.length()
+    ray.ray.direction.copy(direction).normalize()
+    const [firstHit] = ray.intersectObjects(meshes, false)
+    assert.ok(firstHit?.distance > targetDistance, `staticSwitching: target at (${x}, ${y}, ${z}) has a clear sightline`)
+    // Near edge rays continue into side walls or the floor. The central
+    // ray and the full far target plane project onto the end wall.
+    if ((x === 0 && y === middleY) || z === minZ) {
+      const [wallHit] = ray.intersectObject(wall, true)
+      assert.ok(wallHit?.distance > targetDistance, `staticSwitching: the end wall backs target at (${x}, ${y}, ${z})`)
+    }
+  }
+}
+
 try {
   for (const [mode, props] of modes) {
     const scene = new THREE.Scene()
@@ -114,6 +139,7 @@ try {
     assertMirroredLighting(scene, mode)
     const meshes = []
     scene.traverse(object => { if (object.isMesh && visible(object)) meshes.push(object) })
+    assertStaticSwitchingWall(scene, mode, meshes)
     let samples = 0
     for (let yaw = -178; yaw <= 179; yaw += 3.7) {
       for (let pitch = -76; pitch <= 77; pitch += 4.7) {

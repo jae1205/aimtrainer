@@ -101,7 +101,30 @@ function TargetPortal({ halfWidth, frontZ, opening, wide }) {
   )
 }
 
-function RangeArchitecture({ opening, wide = false, switching = false, subtitle }) {
+function PaneledEndWall({ halfWidth, frontZ }) {
+  const panelCount = 5
+  const wallSpan = halfWidth * 2 - 2.08
+  const panelSpan = wallSpan / panelCount
+
+  return (
+    <group name="paneled-end-wall">
+      <Surface position={[0, WALL_CENTER, frontZ]} size={[halfWidth * 2, WALL_HEIGHT]}
+        color="#474f49" />
+      <Block position={[0, -1.45, frontZ + 0.09]} size={[wallSpan, 0.86, 0.25]}
+        color={PALETTE.darkSteel} radius={0.07} />
+      {Array.from({ length: panelCount }, (_, index) => (
+        // Shallow bevels and real gaps give the wall depth without adding high-contrast lines behind the targets.
+        <Block key={index} position={[(index - (panelCount - 1) / 2) * panelSpan, 1.06, frontZ + 0.078]}
+          size={[panelSpan - 0.09, 3.94, 0.23]} color={PALETTE.liner} roughness={0.94}
+          metalness={0.02} radius={0.095} />
+      ))}
+      <Block position={[0, 3.43, frontZ + 0.08]} size={[wallSpan, 0.53, 0.27]}
+        color={PALETTE.darkSteel} radius={0.07} />
+    </group>
+  )
+}
+
+function RangeArchitecture({ opening, wide = false, switching = false, paneledEndWall = false, subtitle }) {
   const halfWidth = switching ? 8.5 : 6
   const frontZ = opening ? opening.targetZ + 0.34 : -19.55
   const rearStop = opening ? opening.targetZ - 0.88 : frontZ
@@ -118,10 +141,12 @@ function RangeArchitecture({ opening, wide = false, switching = false, subtitle 
         <CurvedShell halfWidth={halfWidth} floor={FLOOR} ceiling={CEILING} front={rearStop} rear={REAR} colors={SHELL_COLORS} />
         <Surface position={[0, WALL_CENTER, REAR]} rotation={[0, Math.PI, 0]} size={[halfWidth * 2, WALL_HEIGHT]}
           color={PALETTE.concrete} />
-        <mesh position={[0, WALL_CENTER, rearStop]}>
-          <planeGeometry args={[halfWidth * 2, WALL_HEIGHT]} />
-          <meshBasicMaterial color={switching ? '#313c36' : '#2e3a34'} toneMapped={false} />
-        </mesh>
+        {paneledEndWall
+          ? <PaneledEndWall halfWidth={halfWidth} frontZ={rearStop} />
+          : <mesh position={[0, WALL_CENTER, rearStop]}>
+              <planeGeometry args={[halfWidth * 2, WALL_HEIGHT]} />
+              <meshBasicMaterial color={switching ? '#313c36' : '#2e3a34'} toneMapped={false} />
+            </mesh>}
         {[-1, 1].map(side => (
           <group key={side}>
             <Block position={[side * (halfWidth - 1.35), FLOOR + 0.008, midZ]} size={[0.075, 0.038, depth - 0.64]}

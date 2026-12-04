@@ -609,6 +609,7 @@ function Scene({
         opening={usesSwitchingArena ? null : targetWindow}
         wide={isClicking}
         switching={usesSwitchingArena}
+        paneledEndWall={isStaticSwitching}
         subtitle={isSmoothTracking ? 'SMOOTH TRACKING' : isStaticSwitching ? 'STATIC SWITCHING' : 'SWITCHING BAY'}
       />
 
