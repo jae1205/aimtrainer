@@ -1,3 +1,5 @@
+import { warmTrainingAudio } from './sounds.js'
+
 export function readTrainingSetup(storage = localStorage) {
   let saved
   try {
@@ -24,7 +26,9 @@ export async function requestTrainingPointerLock(doc = document) {
   if (isTrainingPointerLocked(doc)) return true
 
   try {
-    await root.requestPointerLock({ unadjustedMovement: true })
+    const request = root.requestPointerLock({ unadjustedMovement: true })
+    warmTrainingAudio()
+    await request
     return true
   } catch (error) {
     if (error?.name !== 'NotSupportedError' && error?.name !== 'TypeError') return false
@@ -33,7 +37,9 @@ export async function requestTrainingPointerLock(doc = document) {
   if (!root.isConnected) return false
   if (isTrainingPointerLocked(doc)) return true
   try {
-    await root.requestPointerLock()
+    const request = root.requestPointerLock()
+    warmTrainingAudio()
+    await request
     return true
   } catch {
     return false

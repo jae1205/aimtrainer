@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Crosshair from './Crosshair'
+import TrainingPause from './TrainingPause'
 import { useLanguage } from '../contexts/LanguageContext'
 import { playComplete } from '../utils/sounds'
 import { calculateTrainingScore, SCORE_MAX } from '../utils/trainingScore'
@@ -22,8 +23,8 @@ const createStats = () => ({
   headshots: 0,
   trackingSeconds: 0, currentTrackSeconds: 0, longestTrackSeconds: 0,
 })
-function createScoreStore() {
-  let value = 0
+function createHudStore(initialValue) {
+  let value = initialValue
   const listeners = new Set()
   return {
     getSnapshot: () => value,
@@ -39,37 +40,16 @@ function createScoreStore() {
   }
 }
 
-const ScoreValue = memo(function ScoreValue({ store }) {
-  const score = useSyncExternalStore(store.subscribe, store.getSnapshot)
-  return <strong>{score}</strong>
-})
-
-const FpsCounter = memo(function FpsCounter() {
-  const [fps, setFps] = useState('—')
-  useEffect(() => {
-    let frameCount = 0
-    let lastTime = performance.now()
-    let frameId
-    const loop = () => {
-      frameCount++
-      const now = performance.now()
-      if (now - lastTime >= 500) {
-        setFps(Math.round(frameCount * 1000 / (now - lastTime)))
-        frameCount = 0
-        lastTime = now
-      }
-      frameId = requestAnimationFrame(loop)
-    }
-    frameId = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(frameId)
-  }, [])
-  return <strong>{fps}</strong>
+const HudValue = memo(function HudValue({ store }) {
+  const value = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  return <strong>{value}</strong>
 })
 
 function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = 'skeet' }) {
   const navigate = useNavigate()
   const { lang, t } = useLanguage()
-  const [scoreStore] = useState(createScoreStore)
+  const [scoreStore] = useState(() => createHudStore(0))
+  const [fpsStore] = useState(() => createHudStore('—'))
   const [timeLeft, setTimeLeft] = useState(DURATION)
   const [roundId, setRoundId] = useState(0)
   const [countdown, setCountdown] = useState(ROUND_COUNTDOWN)
@@ -83,6 +63,7 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
   const statsRef = useRef(createStats())
   const handleDestroy = useCallback(() => scoreStore.set(scoreStore.getSnapshot() + 1), [scoreStore])
   const handleTrackingScore = useCallback((nextScore) => scoreStore.set(nextScore), [scoreStore])
+  const handleFpsSample = useCallback((fps) => fpsStore.set(fps), [fpsStore])
   const handleCanvasReady = useCallback(() => setCanvasReady(true), [])
   const handleViewModelReady = useCallback(() => setViewModelReady(true), [])
 
@@ -103,7 +84,8 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
   const playing = roundReady && isPointerLocked && countdown === 0
   const timeDisplay = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}`
 
-  const requestLock = async () => {
+  const requestLock = async (event) => {
+    event.stopPropagation()
     if (!await requestTrainingPointerLock()) setCaptureFailed(true)
   }
 
@@ -159,7 +141,10 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
   }, [countdown, countingDown])
 
   useEffect(() => {
-    if (!playing) return undefined
+    if (!playing) {
+      fpsStore.set('—')
+      return undefined
+    }
 
     const intervalId = window.setInterval(() => {
       setTimeLeft((current) => {
@@ -173,7 +158,7 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
     }, 1000)
 
     return () => window.clearInterval(intervalId)
-  }, [playing])
+  }, [playing, fpsStore])
 
   useEffect(() => {
     if (!roundReady || countdown !== 0 || timeLeft > 0) return
@@ -219,13 +204,13 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
           </div>
           <div className="af-hud-item">
             <span>{isTracking ? (lang === 'kr' ? '추적 점수' : 'Track Score') : t.hudTargets}</span>
-            <ScoreValue store={scoreStore} />
+            <HudValue store={scoreStore} />
           </div>
           <div className="af-hud-progress" aria-hidden="true">
             <div style={{ transform: `scaleX(${timeLeft / DURATION})` }} />
           </div>
         </div>
-        {playing && <div className="af-hud-fps"><FpsCounter /><span>FPS</span></div>}
+        {playing && <div className="af-hud-fps"><HudValue store={fpsStore} /><span>FPS</span></div>}
       </div>}
       {playing && <div className="af-game-controls" aria-hidden="true"><kbd>Esc</kbd>{lang === 'kr' ? '일시정지' : 'Pause'}</div>}
       {completed && finalStats && (
@@ -292,19 +277,12 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
       )}
 
       {roundReady && !countingDown && !isPointerLocked && (
-        <div className="af-game-overlay af-pointer-overlay">
-          <section className="af-pointer-prompt" aria-labelledby="af-pointer-title">
-            <h2 id="af-pointer-title">
-              {hadPointerLock ? (lang === 'kr' ? '일시정지' : 'Paused') : (lang === 'kr' ? '마우스를 연결해 주세요' : 'Mouse capture needed')}
-            </h2>
-            {captureFailed && <p className="af-pointer-note" role="status">
-              {lang === 'kr' ? '브라우저에서 마우스 잠금을 허용하지 않았습니다.' : 'The browser did not allow mouse capture.'}
-            </p>}
-            <button type="button">
-              {hadPointerLock ? (lang === 'kr' ? '계속하기' : 'Resume') : (lang === 'kr' ? '마우스 연결' : 'Capture Mouse')}
-            </button>
-          </section>
-        </div>
+        <TrainingPause
+          lang={lang}
+          hadPointerLock={hadPointerLock}
+          captureFailed={captureFailed}
+          onResume={requestLock}
+        />
       )}
 
       {countingDown && (
@@ -324,6 +302,7 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
           viewModelActive={roundReady && isPointerLocked}
           onDestroy={handleDestroy}
           onTrackingScore={handleTrackingScore}
+          onFpsSample={handleFpsSample}
           ballSpeed={BALL_SPEED_FIXED}
           ballHP={BALL_HP_FIXED}
           ballSize={isGridshot ? 0.18 : isClicking ? 0.09 : isStaticSwitching ? 0.16 : isSmoothTracking ? 0.18 : isTracking ? 0.16 : isSwitching ? 0.13 : BALL_SIZE_FIXED}

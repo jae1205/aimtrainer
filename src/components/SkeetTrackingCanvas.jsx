@@ -1,6 +1,6 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { getSoundVolume } from '../utils/sounds'
+import { playTrackingBeep } from '../utils/sounds'
 import GunViewModel from './GunViewModel'
 import RangeArchitecture, { TARGET_WINDOW } from './RangeArchitecture'
 import RangeAntialiasing from './RangeAntialiasing'
@@ -19,13 +19,16 @@ const PLAYER_START_Z = -3
 const PLAYER_START_POSITION = [0, PLAYER_EYE_Y, PLAYER_START_Z]
 const CAMERA_CONFIG = { position: PLAYER_START_POSITION, rotation: [0, 0, 0, 'YXZ'], fov: HIP_FOV, near: 0.05, far: 32 }
 const PITCH_LIMIT = Math.PI / 2.2
+const HALF_FOV_RADIANS = Math.PI / 360
+const HIP_FOV_TANGENT = Math.tan(HIP_FOV * HALF_FOV_RADIANS)
+const MOUSE_RADIANS_PER_COUNT = 0.07 * Math.PI / 180
 const NUM_BALLS_MAX = 6
 const BALL_RADIUS = 0.2
 const DRAIN_TIME = 1.5
 const RENDER_DPR = [1, 1.5]
 const RENDER_OPTIONS = { antialias: true, precision: 'highp', powerPreference: 'high-performance', alpha: false }
 const AIM_POINT = { x: 0, y: 0 }
-
+const disableCanvasEvents = () => ({ enabled: false, priority: 1 })
 
 const TARGET_TRAVEL_MARGIN = 0.95
 const TARGET_STAGGER = 0.16
@@ -112,50 +115,64 @@ function isTargetInOpening(position, ballRadius, opening = TARGET_WINDOW) {
   )
 }
 
-let audioCtx = null
-
-function playBeep(damagePct) {
-  const vol = getSoundVolume()
-  if (vol === 0) return
-
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)()
-    if (audioCtx.state === 'suspended') audioCtx.resume()
-
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
-    osc.connect(gain)
-    gain.connect(audioCtx.destination)
-    osc.type = 'sine'
-    osc.frequency.value = 700 + damagePct * 900
-    gain.gain.setValueAtTime(0.2 * vol, audioCtx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06)
-    osc.start(audioCtx.currentTime)
-    osc.stop(audioCtx.currentTime + 0.06)
-  } catch {}
-}
-
 function PlayerController({ sensitivityMultiplier = 1, dpi = 800 }) {
-  const { camera } = useThree()
+  const camera = useThree((state) => state.camera)
   const rotation = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
-
-  const handleMouseMove = useCallback((e) => {
-    if (!document.pointerLockElement) return
-
-    const zoomSensitivity = Math.tan(camera.fov * Math.PI / 360) / Math.tan(HIP_FOV * Math.PI / 360)
-    const s = 0.07 * Math.PI / 180 * sensitivityMultiplier * (dpi / 800) * zoomSensitivity
-    rotation.current.y -= e.movementX * s
-    rotation.current.x -= e.movementY * s
-    rotation.current.x = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, rotation.current.x))
-    camera.rotation.copy(rotation.current)
-  }, [camera, sensitivityMultiplier, dpi])
+  const rotationPending = useRef(false)
 
   useEffect(() => {
     camera.rotation.order = 'YXZ'
     camera.position.set(...PLAYER_START_POSITION)
-    window.addEventListener('mousemove', handleMouseMove)
+    const baseSensitivity = MOUSE_RADIANS_PER_COUNT * sensitivityMultiplier * (dpi / 800)
+    let lastFov
+    let radiansPerCount = baseSensitivity
+    const handleMouseMove = (event) => {
+      if (!document.pointerLockElement || (!event.movementX && !event.movementY)) return
+
+      if (camera.fov !== lastFov) {
+        lastFov = camera.fov
+        radiansPerCount = baseSensitivity * (Math.tan(lastFov * HALF_FOV_RADIANS) / HIP_FOV_TANGENT)
+      }
+      const nextRotation = rotation.current
+      nextRotation.y -= event.movementX * radiansPerCount
+      nextRotation.x = Math.max(-PITCH_LIMIT, Math.min(
+        PITCH_LIMIT,
+        nextRotation.x - event.movementY * radiansPerCount,
+      ))
+      rotationPending.current = true
+    }
+    window.addEventListener('mousemove', handleMouseMove, { passive: true })
     return () => window.removeEventListener('mousemove', handleMouseMove)
-  }, [camera, handleMouseMove])
+  }, [camera, sensitivityMultiplier, dpi])
+
+  useFrame(() => {
+    if (!rotationPending.current) return
+    camera.rotation.copy(rotation.current)
+    rotationPending.current = false
+  }, -3)
+
+  return null
+}
+
+function TrainingFrameRate({ active, onSample }) {
+  const sample = useRef({ seconds: 0, frames: 0 })
+  useEffect(() => {
+    sample.current.seconds = 0
+    sample.current.frames = 0
+  }, [active])
+
+  useFrame((_, delta) => {
+    if (!active || delta <= 0) return
+
+    const current = sample.current
+    current.seconds += delta
+    current.frames++
+    if (current.seconds < 0.5) return
+
+    onSample(Math.round(current.frames / current.seconds))
+    current.seconds = 0
+    current.frames = 0
+  })
 
   return null
 }
@@ -384,7 +401,7 @@ function Scene({
           statsRef.current.hitFrames++
           statsRef.current.totalDamage++
         }
-        playBeep(1)
+        playTrackingBeep(1)
         onDestroy()
         resetBall(hitIndex)
       }
@@ -452,9 +469,9 @@ function Scene({
             body.material.roughness = 0.42
             body.material.metalness = 0.24
           }
-          playBeep(hit.health)
+          playTrackingBeep(hit.health)
         } else {
-          playBeep(1)
+          playTrackingBeep(1)
           if (statsRef && firstContact.current[hitIndex] >= 0) {
             statsRef.current.ttks.push(elapsed.current - firstContact.current[hitIndex])
           }
@@ -492,13 +509,9 @@ function Scene({
         isHit = rayHitsSphere(raycaster.ray, group.position, ballRadius)
       }
       sphere.material.emissiveIntensity = isHit ? 1.25 : 0.6
-      if (isHit) {
-        if (elapsed.current - lastTrackingBeep.current >= TRACKING_BEEP_INTERVAL) {
-          playBeep(0.5)
-          lastTrackingBeep.current = elapsed.current
-        }
-      } else {
-        lastTrackingBeep.current = -Infinity
+      if (isHit && elapsed.current - lastTrackingBeep.current >= TRACKING_BEEP_INTERVAL) {
+        playTrackingBeep(0.5)
+        lastTrackingBeep.current = elapsed.current
       }
 
       if (statsRef) {
@@ -583,7 +596,7 @@ function Scene({
       if (statsRef) statsRef.current.totalDamage += actualDrain
 
       if (h <= 0) {
-        playBeep(1)
+        playTrackingBeep(1)
 
         if (statsRef && firstContact.current[i] >= 0) {
           const ttk = elapsed.current - firstContact.current[i]
@@ -678,6 +691,7 @@ function SkeetTrackingCanvas({
   onViewModelReady,
   trainingMode = 'skeet',
   onTrackingScore,
+  onFpsSample,
 }) {
   const shootSignalRef = useRef(0)
   const handleShoot = useCallback(() => { shootSignalRef.current++ }, [])
@@ -690,6 +704,7 @@ function SkeetTrackingCanvas({
       dpr={RENDER_DPR}
       gl={RENDER_OPTIONS}
       camera={CAMERA_CONFIG}
+      events={disableCanvasEvents}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping
         gl.toneMappingExposure = 1.03
@@ -697,6 +712,7 @@ function SkeetTrackingCanvas({
       }}
     >
       <color attach="background" args={['#181e1b']} />
+      <TrainingFrameRate active={active} onSample={onFpsSample} />
       <RangeAntialiasing />
       <AimController active={active && viewModelActive} aimRef={aimRef} />
       <MemoScene

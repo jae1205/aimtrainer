@@ -116,26 +116,59 @@
   animation: af-game-spin .8s linear infinite;
 }
 .af-pointer-overlay {
-  background: radial-gradient(ellipse at center, #0b100e20 15%, #0b100ec9 100%);
+  background: #080e0b70;
   pointer-events: none;
 }
 .af-pointer-prompt {
   display: grid;
-  gap: 20px;
-  justify-items: stretch;
-  min-width: min(290px, 100%);
-  padding: 26px;
+  justify-items: center;
+  gap: 9px;
+  width: max-content;
+  min-width: min(162px, 100%);
+  max-width: min(238px, 100%);
+  padding: 13px 16px;
+  border-radius: 11px;
+  box-shadow: 0 10px 28px #04070560;
   text-align: center;
   pointer-events: auto;
 }
-.af-pointer-prompt h2, .af-result-header h2 {
+.af-pointer-prompt h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 780;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+.af-pointer-note {
+  margin: 0 0 2px;
+  color: var(--af-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.af-pause-resume {
+  min-width: 76px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--af-radius);
+  color: var(--af-on-accent);
+  background-color: var(--af-accent);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 740;
+}
+@media (hover: hover) {
+  .af-pause-resume:hover { background-color: var(--af-accent-hover); }
+}
+.af-pause-resume:active { background-color: var(--af-accent-pressed); }
+
+.af-result-header h2 {
   margin: 0;
   font-weight: 820;
   letter-spacing: -.035em;
 }
-.af-pointer-prompt h2 { font-size: clamp(20px, 3.6vw, 27px); }
-.af-pointer-note { max-width: 34ch; margin: -12px auto 0; color: var(--af-muted); font-size: 12px; line-height: 1.45; }
-.af-pointer-prompt button, .af-result-actions button {
+.af-result-actions button {
   min-height: 44px;
   padding-inline: 12px;
   border: 0;
@@ -145,15 +178,15 @@
   font-weight: 750;
   transition: background-color var(--af-control-motion);
 }
-.af-pointer-prompt button, .af-result-primary { color: var(--af-on-accent); background-color: var(--af-accent); }
+.af-result-primary { color: var(--af-on-accent); background-color: var(--af-accent); }
 .af-result-secondary { color: var(--af-text); background-color: var(--af-raised); }
 @media (hover: hover) {
-  .af-pointer-prompt button:hover, .af-result-primary:hover {
+  .af-result-primary:hover {
     background-color: var(--af-accent-hover);
   }
   .af-result-secondary:hover { background-color: var(--af-hover); }
 }
-.af-pointer-prompt button:active, .af-result-primary:active {
+.af-result-primary:active {
   background-color: var(--af-accent-pressed);
 }
 .af-result-secondary:active { background-color: var(--af-pressed); }
