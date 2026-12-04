@@ -14,9 +14,32 @@ const PALETTE = {
   steel: '#646e67',
   darkSteel: '#303934',
   paint: '#786546',
-  light: '#b9af95',
+  light: '#aaa38f',
 }
 const SHELL_COLORS = { ceiling: '#414843', wall: PALETTE.concrete, floor: '#404744' }
+
+function RangeLighting({ fixtureX, bayZ }) {
+  const lamps = useMemo(() => [-1, 1].map(side => {
+    const target = new THREE.Object3D()
+    target.position.set(side * fixtureX * 0.65, FLOOR, bayZ)
+    return { side, target }
+  }), [fixtureX, bayZ])
+
+  return (
+    <group name="range-lighting">
+      <hemisphereLight args={['#e2e7e3', '#5c5548', 1.22]} />
+      <directionalLight position={[0, 5.4, 1]} intensity={0.65} color="#e8ece8" />
+      {lamps.map(({ side, target }) => (
+        <group key={side}>
+          <primitive object={target} />
+          {/* Aim the soft cones below the fixtures so they cannot overlight the ceiling. */}
+          <spotLight position={[side * fixtureX, CEILING - 0.26, bayZ]} target={target}
+            intensity={16} color="#eee6d6" distance={11} angle={0.96} penumbra={0.9} />
+        </group>
+      ))}
+    </group>
+  )
+}
 
 function roundedRectangle(path, left, bottom, right, top, radius) {
   path.moveTo(left + radius, bottom)
@@ -85,10 +108,12 @@ function RangeArchitecture({ opening, wide = false, switching = false, subtitle 
   const depth = REAR - rearStop
   const midZ = (REAR + rearStop) / 2
   const bays = switching ? [-16.8, -12.8, -8.8, -4.8, -0.8] : [-10.7, -7.5, -4.3, -1.1]
+  const fixtureX = halfWidth * 0.52
   const hasPortal = Boolean(opening)
 
   return (
     <RangeSurfaces>
+      <RangeLighting fixtureX={fixtureX} bayZ={bays[1]} />
       <group name="range-interior">
         <CurvedShell halfWidth={halfWidth} floor={FLOOR} ceiling={CEILING} front={rearStop} rear={REAR} colors={SHELL_COLORS} />
         <Surface position={[0, WALL_CENTER, REAR]} rotation={[0, Math.PI, 0]} size={[halfWidth * 2, WALL_HEIGHT]}
@@ -105,9 +130,9 @@ function RangeArchitecture({ opening, wide = false, switching = false, subtitle 
               <group key={z}>
                 <Block position={[side * (halfWidth - 0.06), 1.05, z]}
                   size={[0.28, 3.34, switching ? 3.65 : 2.87]} color={PALETTE.liner} radius={0.11} />
-                <Block position={[side * (halfWidth * 0.52), CEILING - 0.075, z]}
+                <Block position={[side * fixtureX, CEILING - 0.075, z]}
                   size={[0.45, 0.19, switching ? 3.35 : 2.60]} color={PALETTE.darkSteel} radius={0.055} />
-                <Strip position={[side * (halfWidth * 0.52), CEILING - 0.18, z]}
+                <Strip position={[side * fixtureX, CEILING - 0.18, z]}
                   size={[0.23, 0.05, switching ? 3.13 : 2.38]} color={PALETTE.light} />
               </group>
             ))}

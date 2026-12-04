@@ -605,12 +605,6 @@ function Scene({
     <>
       <PlayerController sensitivityMultiplier={sensitivity} dpi={dpi} />
       <RangeStaticBatch />
-      <hemisphereLight args={['#e2e7e3', '#5c5548', 1.22]} />
-      <directionalLight position={[-2.5, 5.4, 1]} intensity={0.73} color="#e8ece8" />
-      <pointLight position={usesSwitchingArena ? [-4.42, 4.09, -4.8] : [-3.12, 4.09, -4.3]}
-        intensity={18} color="#fae6c6" distance={16} />
-      <pointLight position={usesSwitchingArena ? [4.42, 4.09, -12.8] : [3.12, 4.09, -10.7]}
-        intensity={21} color="#e1ebe5" distance={18} />
       <RangeArchitecture
         opening={usesSwitchingArena ? null : targetWindow}
         wide={isClicking}

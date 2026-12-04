@@ -19,7 +19,8 @@ extend(THREE)
 
 const vite = await createServer({
   appType: 'custom',
-  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 })
 const { default: RangeArchitecture, TARGET_WINDOW } = await vite.ssrLoadModule('/src/components/RangeArchitecture.jsx')
 const { default: RangeStaticBatch } = await vite.ssrLoadModule('/src/components/RangeStaticBatch.jsx')
@@ -43,6 +44,42 @@ const normalB = new THREE.Vector3()
 
 function visible(object) {
   return object.visible && (!object.parent || visible(object.parent))
+}
+
+function assertMirroredLighting(scene, mode) {
+  const rig = scene.getObjectByName('range-lighting')
+  assert.ok(rig, `${mode}: range lighting group is present`)
+  const lights = []
+  rig.traverse(object => { if (object.isLight) lights.push(object) })
+  const hemispheres = lights.filter(light => light.isHemisphereLight)
+  const fills = lights.filter(light => light.isDirectionalLight)
+  const spots = lights.filter(light => light.isSpotLight)
+  assert.equal(lights.length, 4, `${mode}: use only the shared lighting rig`)
+  assert.equal(hemispheres.length, 1, `${mode}: one uniform hemisphere light`)
+  assert.equal(fills.length, 1, `${mode}: one directional fill`)
+  assert.equal(spots.length, 2, `${mode}: two symmetrical ceiling lights`)
+  const worldPosition = object => object.getWorldPosition(new THREE.Vector3())
+  assert.equal(worldPosition(hemispheres[0]).x, 0, `${mode}: hemisphere light is centered`)
+  assert.equal(worldPosition(fills[0]).x, 0, `${mode}: directional fill is centered`)
+  assert.equal(worldPosition(fills[0].target).x, 0, `${mode}: directional fill aims along the center line`)
+
+  const [left, right] = spots.sort((a, b) => worldPosition(a).x - worldPosition(b).x)
+  const leftPosition = worldPosition(left)
+  const rightPosition = worldPosition(right)
+  assert.ok(leftPosition.x < 0 && rightPosition.x > 0, `${mode}: one spot per side`)
+  assert.ok(leftPosition.clone().multiply(new THREE.Vector3(-1, 1, 1)).distanceTo(rightPosition) < 1e-6,
+    `${mode}: mirrored spot positions`)
+  const leftTarget = worldPosition(left.target)
+  const rightTarget = worldPosition(right.target)
+  assert.ok(leftTarget.y < leftPosition.y && rightTarget.y < rightPosition.y,
+    `${mode}: ceiling lights point down into the room`)
+  assert.ok(leftTarget.clone().multiply(new THREE.Vector3(-1, 1, 1)).distanceTo(rightTarget) < 1e-6,
+    `${mode}: mirrored spot targets`)
+  for (const setting of ['intensity', 'angle', 'penumbra', 'distance', 'decay']) {
+    assert.equal(left[setting], right[setting], `${mode}: matching spot ${setting}`)
+  }
+  assert.ok(left.color.equals(right.color), `${mode}: matching spot color`)
+  assert.ok(!lights.some(light => light.castShadow), `${mode}: no extra shadow render passes`)
 }
 
 try {
@@ -74,6 +111,7 @@ try {
     assert.ok(scene.getObjectByName('range-static-batches').children.length > 0, 'Architecture should be batched')
     assert.equal(state.internal.subscribers.some(({ priority }) => priority === 1), !!props.wide, 'Only fallback owns the render step')
     scene.updateMatrixWorld(true)
+    assertMirroredLighting(scene, mode)
     const meshes = []
     scene.traverse(object => { if (object.isMesh && visible(object)) meshes.push(object) })
     let samples = 0
@@ -114,7 +152,7 @@ try {
         assert.ok(firstHit.distance < targetDistance, `${mode}: portal does not mask a target behind the side wall`)
       }
     }
-    console.log(mode, `PASS (${samples} camera directions, ${props.wide ? 'FXAA installed' : 'native AA selected'})`)
+    console.log(mode, `PASS (${samples} camera directions, mirrored lights, ${props.wide ? 'FXAA installed' : 'native AA selected'})`)
     await act(async () => root.unmount())
   }
 } finally {
