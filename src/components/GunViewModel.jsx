@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { DEFAULT_WEAPON, getEquippedWeapon, getWeaponSkin } from '../data/weaponSkins'
 import { createCylinderMechanism, resetCylinder, triggerCylinder, updateCylinder } from '../utils/revolverMechanics'
 import { applyAimPose, createAimPose } from '../utils/aim'
+import { createShotMotion, createViewModelLook, disposeShotMotion, stepShotMotion, stepViewModelLook, triggerShotMotion } from '../utils/viewModelMotion'
 
 const MODEL_PATH = DEFAULT_WEAPON.model
 const MESH_SCALE = 0.29
@@ -18,14 +19,14 @@ const _localQuat = new THREE.Quaternion()
 
 export default function GunViewModel({ active = true, animationEnabled = false, shootSignalRef, onReady, aimRef, weaponId }) {
   const groupRef = useRef(null)
-  const shotTimeRef = useRef(null)
-  const settleRef = useRef(0)
+  const shotMotionRef = useRef(null)
+  const [look] = useState(createViewModelLook)
   const lastShootSignalRef = useRef(shootSignalRef?.current ?? 0)
 
   const [equippedWeapon] = useState(getEquippedWeapon)
   const weapon = weaponId ? getWeaponSkin(weaponId) : equippedWeapon
   const { scene, animations } = useGLTF(weapon.model)
-  const { actions } = useAnimations(animations, groupRef)
+  const { actions, mixer } = useAnimations(animations, groupRef)
   const aimPose = useMemo(() => createAimPose(scene, animations), [scene, animations])
   const cylinder = useMemo(() => weapon.id === 'revolver'
     ? createCylinderMechanism(scene, animations) : null, [weapon.id, scene, animations])
@@ -49,8 +50,6 @@ export default function GunViewModel({ active = true, animationEnabled = false, 
     const shoot = actions['Armature|Shoot']
 
     Object.values(actions).forEach((action) => action?.stop())
-    shotTimeRef.current = null
-    settleRef.current = 0
     lastShootSignalRef.current = shootSignalRef?.current ?? 0
     resetCylinder(cylinder)
 
@@ -61,7 +60,7 @@ export default function GunViewModel({ active = true, animationEnabled = false, 
         grip.clampWhenFinished = true
         grip.play()
       }
-      return
+      return () => grip?.stop()
     }
 
     if (idle) {
@@ -72,63 +71,29 @@ export default function GunViewModel({ active = true, animationEnabled = false, 
       idle.setLoop(THREE.LoopRepeat, Infinity)
       idle.play()
     }
+    const motion = shoot && idle ? createShotMotion(mixer, groupRef.current, shoot, idle) : null
+    shotMotionRef.current = motion
 
     return () => {
       idle?.stop()
-      shoot?.stop()
+      if (motion) disposeShotMotion(motion)
+      shotMotionRef.current = null
     }
-  }, [actions, animationEnabled, cylinder, shootSignalRef])
+  }, [actions, animationEnabled, cylinder, mixer, shootSignalRef])
 
-  // Run before drei's mixer update so both poses have complementary weights
-  // on every frame, including the exact frame the shot ends.
+  // Set complementary pose weights before the mixer samples the GLB.
   useFrame((_, delta) => {
+    const motion = shotMotionRef.current
+    if (!motion) return
+
     const nextShootSignal = shootSignalRef?.current ?? 0
-    if (animationEnabled && nextShootSignal !== lastShootSignalRef.current) {
+    const shots = nextShootSignal - lastShootSignalRef.current
+    if (shots > 0) {
       lastShootSignalRef.current = nextShootSignal
-      const shoot = actions?.['Armature|Shoot']
-      const idle = actions?.['Armature|Idle']
-      if (shoot) {
-        // Grid and switching share the same single-click firing and idle timing.
-        // A frame-local signal avoids reconciling the whole Canvas per click.
-        // Idle remains underneath the recoil so no bind pose flashes through.
-        idle?.stopFading().setEffectiveWeight(0)
-        shoot.stopFading()
-        shoot.reset()
-        shoot.enabled = true
-        shoot.setEffectiveWeight(1)
-        shoot.setEffectiveTimeScale(1)
-        shoot.setLoop(THREE.LoopOnce, 1)
-        shoot.clampWhenFinished = true
-        shoot.play()
-        shotTimeRef.current = 0
-        triggerCylinder(cylinder)
-      }
+      triggerShotMotion(motion)
+      for (let i = 0; cylinder && i < shots; i++) triggerCylinder(cylinder)
     }
-    if (shotTimeRef.current === null) {
-      settleRef.current = THREE.MathUtils.damp(settleRef.current, 0, 22, delta)
-      return
-    }
-    const shoot = actions['Armature|Shoot']
-    const idle = actions['Armature|Idle']
-    if (!shoot || !idle) return
-    const duration = shoot.getClip().duration
-    // Let the last authored pose settle into idle rather than cutting off
-    // its recovery at the clip boundary.
-    const blendStart = Math.max(0, duration - 0.2)
-    const recoveryEnd = duration + 0.18
-    shotTimeRef.current += delta * shoot.getEffectiveTimeScale()
-    const t = THREE.MathUtils.clamp(
-      (shotTimeRef.current - blendStart) / (recoveryEnd - blendStart), 0, 1,
-    )
-    const idleWeight = t * t * t * (t * (t * 6 - 15) + 10)
-    // A small downward follow-through, then a soft return to the ready pose.
-    // Damping preserves continuity if another shot interrupts recovery.
-    const settleTarget = Math.sin(Math.PI * t) ** 2
-    settleRef.current = THREE.MathUtils.damp(settleRef.current, settleTarget, 26, delta)
-    idle.enabled = true
-    idle.setEffectiveWeight(idleWeight)
-    shoot.setEffectiveWeight(1 - idleWeight)
-    if (t === 1) shotTimeRef.current = null
+    stepShotMotion(motion, delta)
   }, -1)
 
   useFrame(({ camera }, delta) => {
@@ -136,23 +101,27 @@ export default function GunViewModel({ active = true, animationEnabled = false, 
 
     // Registered after useAnimations' mixer callback, so the retained
     // mechanical phase wins over idle blending without taking over rendering.
-    if (animationEnabled) updateCylinder(cylinder, delta)
+    if (animationEnabled) updateCylinder(cylinder, delta * (shotMotionRef.current?.speed ?? 1))
     // Independent Blender-authored parent bone: firing/idle cannot overwrite ADS.
     const aimProgress = aimRef?.current.progress ?? 0
     applyAimPose(aimPose, aimProgress)
+    stepViewModelLook(look, camera.quaternion, delta, active)
+    const hipWeight = (1 - aimProgress) ** 2
+    const horizontal = look.horizontal * hipWeight
+    const vertical = look.vertical * hipWeight
 
-    _offset
-      .fromArray(weapon.offset)
-    _offset.y -= settleRef.current * 0.024
-    _offset.y -= (weapon.aimDrop ?? 0) * aimProgress
-    _offset.z += settleRef.current * 0.012
+    _offset.fromArray(weapon.offset)
+    _offset.x += horizontal * 0.028
+    _offset.y -= vertical * 0.017 + (weapon.aimDrop ?? 0) * aimProgress
     _offset
       .applyQuaternion(camera.quaternion)
       .add(camera.position)
     groupRef.current.position.copy(_offset)
 
     _localEuler.copy(LOCAL_TILT)
-    _localEuler.x -= settleRef.current * 0.012
+    _localEuler.x -= vertical * 0.028
+    _localEuler.y -= horizontal * 0.024
+    _localEuler.z -= horizontal * 0.032
     _localQuat.setFromEuler(_localEuler)
     groupRef.current.quaternion.multiplyQuaternions(camera.quaternion, _localQuat)
     groupRef.current.visible = active

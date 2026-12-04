@@ -45,7 +45,7 @@ const HudValue = memo(function HudValue({ store }) {
   return <strong>{value}</strong>
 })
 
-function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = 'skeet' }) {
+function SkeetTrackingSim({ onComplete, sensitivity, trainingMode = 'skeet' }) {
   const navigate = useNavigate()
   const { lang, t } = useLanguage()
   const [scoreStore] = useState(() => createHudStore(0))
@@ -297,7 +297,6 @@ function SkeetTrackingSim({ onComplete, sensitivity, dpi = 800, trainingMode = '
         <SkeetTrackingCanvas
           key={roundId}
           sensitivity={sensitivity}
-          dpi={dpi}
           active={playing}
           viewModelActive={roundReady && isPointerLocked}
           onDestroy={handleDestroy}

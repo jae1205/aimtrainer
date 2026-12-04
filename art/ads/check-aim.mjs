@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { applyAimPose, createAimPose, createAimState, stepAim, getAimFov, HIP_FOV, AIM_FOV, bindAimInput } from '../../src/utils/aim.js'
+import { applyAimPose, createAimPose, createAimState, stepAim, getAimFov, getAimSensitivityScale, HIP_FOV, AIM_FOV, bindAimInput } from '../../src/utils/aim.js'
 import { createCylinderMechanism, triggerCylinder, updateCylinder } from '../../src/utils/revolverMechanics.js'
 
 globalThis.ProgressEvent ??= class ProgressEvent {}
@@ -80,15 +80,40 @@ for (const id of ['pistol', 'revolver', 'banana']) {
 
 for (const fps of [30, 60, 144, 240]) {
   const state = createAimState(); state.active = true
-  for (let i = 0; i < fps; i++) stepAim(state, 1/fps)
+  const responseFrames = Math.ceil(fps * .12)
+  for (let i = 0; i < responseFrames; i++) stepAim(state, 1/fps)
+  assert.ok(state.progress > .95, `ADS engages quickly at ${fps} FPS`)
+  for (let i = responseFrames; i < fps; i++) stepAim(state, 1/fps)
   assert.equal(state.progress, 1)
   state.active = false
-  for (let i = 0; i < fps; i++) stepAim(state, 1/fps)
+  for (let i = 0; i < responseFrames; i++) stepAim(state, 1/fps)
+  assert.ok(state.progress < .05, `ADS releases quickly at ${fps} FPS`)
+  for (let i = responseFrames; i < fps; i++) stepAim(state, 1/fps)
   assert.equal(state.progress, 0)
 }
+
+const reversingAim = createAimState()
+reversingAim.active = true
+for (let i = 0; i < 4; i++) stepAim(reversingAim, 1/120)
+for (const active of [false, true, false]) {
+  reversingAim.active = active
+  const previous = reversingAim.progress
+  const next = stepAim(reversingAim, 1/240)
+  assert.ok(Math.abs(next - previous) < .07, 'Rapid toggles retain a continuous pose')
+}
+for (let i = 0; i < 120; i++) stepAim(reversingAim, 1/120)
+assert.equal(reversingAim.progress, 0)
+
 assert.equal(getAimFov(0), HIP_FOV)
 assert.equal(getAimFov(1), AIM_FOV)
-assert.ok(Math.abs(Math.tan(HIP_FOV*Math.PI/360) / Math.tan(AIM_FOV*Math.PI/360) - 1.5) < 1e-12)
+const hipTangent = Math.tan(HIP_FOV * Math.PI / 360)
+const horizontalFov = Math.atan(hipTangent * 16 / 9) * 360 / Math.PI
+assert.ok(Math.abs(horizontalFov - 103) < 1e-12, '103° is horizontal at 16:9')
+assert.ok(Math.abs(hipTangent / Math.tan(AIM_FOV * Math.PI / 360) - 1.25) < 1e-12)
+for (const progress of [0, .25, .5, .75, 1]) {
+  const projectionScale = Math.tan(getAimFov(progress) * Math.PI / 360) / hipTangent
+  assert.ok(Math.abs(projectionScale - getAimSensitivityScale(progress)) < 1e-12, 'ADS sensitivity follows the current projection')
+}
 
 const target = new EventTarget(), doc = new EventTarget(), state = createAimState()
 const canvas = { contains: () => false }; doc.pointerLockElement = canvas; doc.hidden = false

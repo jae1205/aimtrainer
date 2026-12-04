@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import { useLanguage } from '../contexts/LanguageContext'
 import { preloadSkeetTracking, preloadTest1 } from '../routes/preloaders'
 import { readTrainingSetup, requestTrainingPointerLock } from '../utils/trainingEntry'
+import { getTurnDistance } from '../utils/lookInput'
 import './Home.css'
 
 const COPY = {
@@ -31,7 +32,7 @@ function SetupModal({ copy, onClose, onConfirm }) {
   const eDPI = valid ? Math.round(setup.dpi * setup.valorantSens) : '—'
   const sens = Number(setup.valorantSens)
   const sensLevel = sens <= 0.10 ? 0 : sens <= 0.25 ? 1 : sens <= 0.30 ? 2 : sens <= 0.35 ? 3 : sens <= 0.40 ? 4 : 5
-  const stepSens = (delta) => setSetup({ ...setup, valorantSens: Math.min(10, Math.max(0.01, Number(((sens || 0.5) + delta).toFixed(2)))) })
+  const stepSens = (delta) => setSetup({ ...setup, valorantSens: Math.min(10, Math.max(0.01, Number(((sens || 0.5) + delta).toFixed(3)))) })
   useEffect(() => { dialogRef.current.showModal() }, [])
   return <dialog ref={dialogRef} className="af-setup" aria-labelledby="setup-title" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
     <form onSubmit={e => { e.preventDefault(); if (valid) onConfirm({ dpi: Number(setup.dpi), valorantSens: Number(setup.valorantSens), eDPI }) }}>
@@ -46,9 +47,9 @@ function SetupModal({ copy, onClose, onConfirm }) {
       </div>
       <div className="af-setting-block">
         <div className="af-setting-label"><label htmlFor="player-sens">{copy.sens}</label></div>
-        <div className="af-sens-input"><button type="button" aria-label={`${copy.sens} −0.01`} onClick={() => stepSens(-0.01)}>−</button><input id="player-sens" type="number" min="0.01" max="10" step="0.01" required value={setup.valorantSens} onChange={e => setSetup({ ...setup, valorantSens: e.target.value })} /><button type="button" aria-label={`${copy.sens} +0.01`} onClick={() => stepSens(0.01)}>+</button></div>
+        <div className="af-sens-input"><button type="button" aria-label={`${copy.sens} −0.01`} onClick={() => stepSens(-0.01)}>−</button><input id="player-sens" type="number" min="0.01" max="10" step="0.001" required value={setup.valorantSens} onChange={e => setSetup({ ...setup, valorantSens: e.target.value })} /><button type="button" aria-label={`${copy.sens} +0.01`} onClick={() => stepSens(0.01)}>+</button></div>
       </div>
-      <div className="af-sensitivity"><span>eDPI <strong>{eDPI}</strong></span><span>cm/360° <strong>{valid ? (360 / (setup.valorantSens * 0.07 * setup.dpi / 2.54)).toFixed(1) : '—'}</strong></span><span>{t.level}<strong className="af-sens-level">{valid ? t.sensLevels[sensLevel] : '—'}</strong></span></div>
+      <div className="af-sensitivity"><span>eDPI <strong>{eDPI}</strong></span><span>cm/360° <strong>{valid ? getTurnDistance(setup.dpi, sens).toFixed(1) : '—'}</strong></span><span>{t.level}<strong className="af-sens-level">{valid ? t.sensLevels[sensLevel] : '—'}</strong></span></div>
       <button className="af-button" type="submit" disabled={!valid}>{copy.confirm}</button>
     </form>
   </dialog>

@@ -6,7 +6,8 @@ import RangeArchitecture, { TARGET_WINDOW } from './RangeArchitecture'
 import RangeAntialiasing from './RangeAntialiasing'
 import RangeStaticBatch from './RangeStaticBatch'
 import AimController from './AimController'
-import { createAimState, HIP_FOV } from '../utils/aim'
+import { createAimState, getAimSensitivityScale, HIP_FOV } from '../utils/aim'
+import { applyLookInput, getLookRadiansPerCount } from '../utils/lookInput'
 import { createTrackingTarget, stepTrackingTarget } from '../utils/trackingTarget'
 import { createSmoothTrackingTarget, stepSmoothTrackingTarget } from '../utils/smoothTrackingTarget'
 import { createClickingTarget, stepClickingTarget, CLICKING_WINDOW } from '../utils/clickingTargets'
@@ -18,10 +19,6 @@ const PLAYER_EYE_Y = 1.25
 const PLAYER_START_Z = -3
 const PLAYER_START_POSITION = [0, PLAYER_EYE_Y, PLAYER_START_Z]
 const CAMERA_CONFIG = { position: PLAYER_START_POSITION, rotation: [0, 0, 0, 'YXZ'], fov: HIP_FOV, near: 0.05, far: 32 }
-const PITCH_LIMIT = Math.PI / 2.2
-const HALF_FOV_RADIANS = Math.PI / 360
-const HIP_FOV_TANGENT = Math.tan(HIP_FOV * HALF_FOV_RADIANS)
-const MOUSE_RADIANS_PER_COUNT = 0.07 * Math.PI / 180
 const NUM_BALLS_MAX = 6
 const BALL_RADIUS = 0.2
 const DRAIN_TIME = 1.5
@@ -115,39 +112,30 @@ function isTargetInOpening(position, ballRadius, opening = TARGET_WINDOW) {
   )
 }
 
-function PlayerController({ sensitivityMultiplier = 1, dpi = 800 }) {
+function PlayerController({ sensitivity = 1, rotation, aimRef }) {
   const camera = useThree((state) => state.camera)
-  const rotation = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
   const rotationPending = useRef(false)
 
   useEffect(() => {
     camera.rotation.order = 'YXZ'
     camera.position.set(...PLAYER_START_POSITION)
-    const baseSensitivity = MOUSE_RADIANS_PER_COUNT * sensitivityMultiplier * (dpi / 800)
-    let lastFov
-    let radiansPerCount = baseSensitivity
+    const lockTarget = document.getElementById('root')
+    const radiansPerCount = getLookRadiansPerCount(sensitivity)
     const handleMouseMove = (event) => {
-      if (!document.pointerLockElement || (!event.movementX && !event.movementY)) return
+      if (!lockTarget || document.pointerLockElement !== lockTarget || document.hidden) return
+      if (!event.movementX && !event.movementY) return
 
-      if (camera.fov !== lastFov) {
-        lastFov = camera.fov
-        radiansPerCount = baseSensitivity * (Math.tan(lastFov * HALF_FOV_RADIANS) / HIP_FOV_TANGENT)
-      }
-      const nextRotation = rotation.current
-      nextRotation.y -= event.movementX * radiansPerCount
-      nextRotation.x = Math.max(-PITCH_LIMIT, Math.min(
-        PITCH_LIMIT,
-        nextRotation.x - event.movementY * radiansPerCount,
-      ))
+      const scale = getAimSensitivityScale(aimRef.current.progress)
+      applyLookInput(rotation, event.movementX, event.movementY, radiansPerCount * scale)
       rotationPending.current = true
     }
     window.addEventListener('mousemove', handleMouseMove, { passive: true })
     return () => window.removeEventListener('mousemove', handleMouseMove)
-  }, [camera, sensitivityMultiplier, dpi])
+  }, [aimRef, camera, rotation, sensitivity])
 
   useFrame(() => {
     if (!rotationPending.current) return
-    camera.rotation.copy(rotation.current)
+    camera.rotation.copy(rotation)
     rotationPending.current = false
   }, -3)
 
@@ -207,7 +195,7 @@ function hpColor(hp) {
 
 function Scene({
   sensitivity,
-  dpi = 800,
+  aimRef,
   active,
   onDestroy,
   speedMult = 1,
@@ -226,6 +214,7 @@ function Scene({
   const isSmoothTracking = trainingMode === 'smoothTracking'
   const isClicking = trainingMode === 'dynamicClicking' || trainingMode === 'staticClicking'
   const isDynamicClicking = trainingMode === 'dynamicClicking'
+  const usesClickShots = trainingMode === 'gridshot' || isSwitching || isStaticSwitching || isClicking
   const usesSwitchingArena = isSwitching || isStaticSwitching || isSmoothTracking
   const targetWindow = isClicking ? CLICKING_WINDOW : TARGET_WINDOW
   const barW = Math.max(0.28, ballRadius * 2.6)
@@ -276,12 +265,9 @@ function Scene({
   const switchingHits = useRef(Array(NUM_BALLS_MAX).fill(0))
   const firstContact = useRef(Array(NUM_BALLS_MAX).fill(-1))
   const elapsed = useRef(0)
-  const pendingShots = useRef(0)
+  const lookRotation = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), [])
   const lastTrackingScore = useRef(-1)
   const lastTrackingBeep = useRef(-Infinity)
-  const headCenter = useRef(new THREE.Vector3())
-  const bodyHitBox = useRef(new THREE.Box3())
-  const hitPoint = useRef(new THREE.Vector3())
   const smoothTargetBottom = useRef(new THREE.Vector3())
   const smoothTargetTop = useRef(new THREE.Vector3())
   const { camera, raycaster } = useThree()
@@ -289,27 +275,6 @@ function Scene({
   useEffect(() => {
     if (!active) lastTrackingBeep.current = -Infinity
   }, [active])
-
-  useEffect(() => {
-    if (trainingMode !== 'gridshot' && !isSwitching && !isStaticSwitching && !isClicking) return undefined
-    const handleShot = (event) => {
-      if (event.button !== 0 || !active || !document.pointerLockElement) return
-      pendingShots.current++
-      onShoot?.()
-    }
-    const handleLockChange = () => {
-      if (!document.pointerLockElement) {
-        pendingShots.current = 0
-      }
-    }
-    window.addEventListener('mousedown', handleShot)
-    document.addEventListener('pointerlockchange', handleLockChange)
-    return () => {
-      window.removeEventListener('mousedown', handleShot)
-      document.removeEventListener('pointerlockchange', handleLockChange)
-      pendingShots.current = 0
-    }
-  }, [active, isClicking, isStaticSwitching, isSwitching, onShoot, trainingMode])
 
   const resetBall = useCallback((idx) => {
     const previousTarget = targets.current[idx]
@@ -365,37 +330,28 @@ function Scene({
     }
   }, [arcHeightCfg, ballRadius, camera, isClicking, isDynamicClicking, isStaticSwitching, isSwitching, numBalls, targetWindow, trainingMode])
 
-  useFrame((_, delta) => {
-    if (!active) return
+  useEffect(() => {
+    if (!active || !usesClickShots) return undefined
 
-    const frameDelta = Math.min(delta, 0.05)
-    elapsed.current += frameDelta
+    const lockTarget = document.getElementById('root')
+    const shotRay = new THREE.Ray()
+    const headCenter = new THREE.Vector3()
+    const bodyHitBox = new THREE.Box3()
+    const hitPoint = new THREE.Vector3()
 
-    if (trainingMode === 'gridshot' || isClicking || isStaticSwitching) {
-      if (isDynamicClicking) {
-        for (let i = 0; i < numBalls; i++) {
-          const target = targets.current[i]
-          stepClickingTarget(target, frameDelta)
-          groups.current[i]?.position.set(target.x, target.y, CLICKING_WINDOW.targetZ)
-        }
-      }
-      if (!document.pointerLockElement || pendingShots.current <= 0) return
-      pendingShots.current--
-      camera.updateMatrixWorld()
-      raycaster.setFromCamera(AIM_POINT, camera)
+    const hitSphereTarget = () => {
       let hitIndex = -1
       let hitDistance = Infinity
       for (let i = 0; i < numBalls; i++) {
         if (spheres.current[i] && groups.current[i] &&
-          rayHitsSphere(raycaster.ray, groups.current[i].position, ballRadius)) {
-          const distance = camera.position.distanceToSquared(groups.current[i].position)
+          rayHitsSphere(shotRay, groups.current[i].position, ballRadius)) {
+          const distance = shotRay.origin.distanceToSquared(groups.current[i].position)
           if (distance < hitDistance) {
             hitDistance = distance
             hitIndex = i
           }
         }
       }
-      if (statsRef) statsRef.current.activeFrames++
       if (hitIndex >= 0) {
         if (statsRef) {
           statsRef.current.hitFrames++
@@ -405,28 +361,9 @@ function Scene({
         onDestroy()
         resetBall(hitIndex)
       }
-      return
     }
 
-    if (trainingMode === 'switching') {
-      for (let i = 0; i < numBalls; i++) {
-        const target = targets.current[i]
-        const group = groups.current[i]
-        if (!target || !group) continue
-        if (target.respawnAt !== undefined) {
-          if (elapsed.current >= target.respawnAt) resetBall(i)
-          continue
-        }
-        stepSwitchingTarget(target, frameDelta)
-        group.position.set(target.x, target.y, target.z)
-      }
-
-      if (!document.pointerLockElement || pendingShots.current <= 0) return
-      pendingShots.current--
-      if (statsRef) statsRef.current.activeFrames++
-
-      camera.updateMatrixWorld()
-      raycaster.setFromCamera(AIM_POINT, camera)
+    const hitSwitchingTarget = () => {
       let hitIndex = -1
       let headshot = false
       let hitDistance = Infinity
@@ -434,15 +371,13 @@ function Scene({
         const target = targets.current[i]
         const group = groups.current[i]
         if (!target || target.respawnAt !== undefined || !group) continue
-        headCenter.current.set(group.position.x, group.position.y + SWITCHING_HEAD_Y, group.position.z)
-        const head = raycaster.ray.distanceSqToPoint(headCenter.current) <= SWITCHING_HEAD_RADIUS ** 2
-        bodyHitBox.current.min.set(group.position.x - SWITCHING_BODY_RADIUS, group.position.y - 0.22, group.position.z - SWITCHING_BODY_RADIUS)
-        bodyHitBox.current.max.set(group.position.x + SWITCHING_BODY_RADIUS, group.position.y + 0.22, group.position.z + SWITCHING_BODY_RADIUS)
-        const body = !head && raycaster.ray.intersectBox(bodyHitBox.current, hitPoint.current)
+        headCenter.set(group.position.x, group.position.y + SWITCHING_HEAD_Y, group.position.z)
+        const head = shotRay.distanceSqToPoint(headCenter) <= SWITCHING_HEAD_RADIUS ** 2
+        bodyHitBox.min.set(group.position.x - SWITCHING_BODY_RADIUS, group.position.y - 0.22, group.position.z - SWITCHING_BODY_RADIUS)
+        bodyHitBox.max.set(group.position.x + SWITCHING_BODY_RADIUS, group.position.y + 0.22, group.position.z + SWITCHING_BODY_RADIUS)
+        const body = !head && shotRay.intersectBox(bodyHitBox, hitPoint)
         if (!head && !body) continue
-        const distance = head
-          ? camera.position.distanceTo(headCenter.current)
-          : camera.position.distanceTo(hitPoint.current)
+        const distance = shotRay.origin.distanceToSquared(head ? headCenter : hitPoint)
         if (distance < hitDistance) {
           hitDistance = distance
           hitIndex = i
@@ -478,6 +413,50 @@ function Scene({
           onDestroy()
           groups.current[hitIndex].visible = false
           targets.current[hitIndex].respawnAt = elapsed.current + SWITCHING_RESPAWN_DELAY
+        }
+      }
+    }
+
+    const handleShot = (event) => {
+      if (event.button !== 0 || !lockTarget || document.pointerLockElement !== lockTarget || document.hidden) return
+
+      // Use the latest mouse input against the targets from the visible frame.
+      shotRay.origin.copy(camera.position)
+      shotRay.direction.set(0, 0, -1).applyEuler(lookRotation)
+      if (statsRef) statsRef.current.activeFrames++
+      onShoot?.()
+      if (isSwitching) hitSwitchingTarget()
+      else hitSphereTarget()
+    }
+    window.addEventListener('mousedown', handleShot)
+    return () => window.removeEventListener('mousedown', handleShot)
+  }, [active, ballColor, ballRadius, camera, isSwitching, lookRotation, numBalls, onDestroy, onShoot, resetBall, statsRef, usesClickShots])
+
+  useFrame((_, delta) => {
+    if (!active) return
+
+    const frameDelta = Math.min(delta, 0.05)
+    elapsed.current += frameDelta
+
+    if (usesClickShots) {
+      if (isDynamicClicking) {
+        for (let i = 0; i < numBalls; i++) {
+          const target = targets.current[i]
+          stepClickingTarget(target, frameDelta)
+          groups.current[i]?.position.set(target.x, target.y, CLICKING_WINDOW.targetZ)
+        }
+      }
+      if (isSwitching) {
+        for (let i = 0; i < numBalls; i++) {
+          const target = targets.current[i]
+          const group = groups.current[i]
+          if (!target || !group) continue
+          if (target.respawnAt !== undefined) {
+            if (elapsed.current >= target.respawnAt) resetBall(i)
+            continue
+          }
+          stepSwitchingTarget(target, frameDelta)
+          group.position.set(target.x, target.y, target.z)
         }
       }
       return
@@ -616,7 +595,7 @@ function Scene({
 
   return (
     <>
-      <PlayerController sensitivityMultiplier={sensitivity} dpi={dpi} />
+      <PlayerController sensitivity={sensitivity} rotation={lookRotation} aimRef={aimRef} />
       <RangeStaticBatch />
       <RangeArchitecture
         opening={usesSwitchingArena ? null : targetWindow}
@@ -676,7 +655,6 @@ const MemoScene = memo(Scene)
 
 function SkeetTrackingCanvas({
   sensitivity,
-  dpi,
   active,
   viewModelActive,
   onDestroy,
@@ -717,7 +695,7 @@ function SkeetTrackingCanvas({
       <AimController active={active && viewModelActive} aimRef={aimRef} />
       <MemoScene
         sensitivity={sensitivity}
-        dpi={dpi}
+        aimRef={aimRef}
         active={active}
         onDestroy={onDestroy}
         speedMult={ballSpeed}

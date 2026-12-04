@@ -20,7 +20,7 @@ function TrainingLoading() {
 }
 
 function Test1() {
-  const { dpi, valorantSens: sensitivityMultiplier } = readTrainingSetup()
+  const { valorantSens: sensitivityMultiplier } = readTrainingSetup()
   const trainingMode = localStorage.getItem('selectedTraining') || 'skeet'
 
   const handleComplete = useCallback((data) => {
@@ -34,7 +34,6 @@ function Test1() {
           <SkeetTrackingSim
             onComplete={handleComplete}
             sensitivity={sensitivityMultiplier}
-            dpi={dpi}
             trainingMode={trainingMode}
           />
         </Suspense>
