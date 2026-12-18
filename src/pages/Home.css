@@ -169,10 +169,26 @@
 .af-button:hover:not(:disabled) { background: var(--af-accent-hover); }
 .af-button:active:not(:disabled) { background: var(--af-accent-pressed); }
 .af-button:disabled { opacity: .45; cursor: not-allowed; }
-.af-training-select { margin: auto; padding: 0; width: min(1100px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; }
-.af-training-select-panel { padding: 0 20px 20px; }
-.af-training-select-heading { min-height: 65px; margin-inline: -20px; padding-inline: 20px; }
-.af-training-select-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.af-training-select {
+  --af-training-gutter: 18px;
+  width: min(714px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 84px 14px;
+}
+.af-training-select-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 13px var(--af-training-gutter);
+  background: var(--af-panel);
+}
+.af-training-select-heading h2 { line-height: 1.25; }
+.af-training-select-heading p { margin: 4px 0 0; color: var(--af-muted); font-size: 11px; line-height: 1.35; }
+.af-training-select-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .af-training-close svg { width: 15px; height: 15px; display: block; }
 .af-training-setup-button {
   min-height: 34px;
@@ -184,42 +200,49 @@
   font-weight: 680;
   cursor: pointer;
 }
-.af-training-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-.af-training-grid > button {
-  min-height: 125px;
-  padding: 14px;
+.af-training-grid {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  align-content: space-between;
+  padding: 14px var(--af-training-gutter) var(--af-training-gutter);
+}
+.af-training-grid > button {
+  min-height: 74px;
+  padding: 10px 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
   text-align: left;
+  border: 1px solid var(--af-border);
   border-radius: var(--af-radius);
   color: var(--af-text);
   background: var(--af-raised);
   cursor: pointer;
 }
-.af-training-grid > button:hover { background: var(--af-hover); }
+@media (hover: hover) {
+  .af-training-grid > button:hover { background: var(--af-hover); }
+  .af-training-grid > button:hover .af-training-enter { color: var(--af-accent); }
+}
 .af-training-grid > button:active { background: var(--af-pressed); }
-.af-training-card-copy { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
-.af-training-card-copy strong { font-size: 15px; font-weight: 760; line-height: 1.25; }
-.af-training-card-copy small { color: var(--af-muted); font-size: 11px; line-height: 1.4; word-break: keep-all; }
-.af-training-time { align-self: end; color: var(--af-muted); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.af-training-enter { color: var(--af-muted); font-size: 18px; line-height: 1; }
-@media (max-width: 950px) { .af-training-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.af-training-card-copy { display: grid; gap: 4px; word-break: keep-all; }
+.af-training-card-copy strong { font-size: 14px; font-weight: 760; line-height: 1.3; }
+.af-training-card-copy small { color: var(--af-muted); font-size: 12px; line-height: 1.45; }
+.af-training-enter { width: 16px; height: 16px; color: var(--af-muted); }
 @media (max-width: 760px) {
-  .af-training-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .af-world-image { background-position: 57% center; }
   .af-lobby-action { min-height: 64px; }
+}
+@media (max-width: 540px) {
+  .af-training-select { --af-training-gutter: 12px; }
+  .af-training-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .af-training-grid > button { min-height: 60px; padding-block: 8px; }
 }
 @media (max-width: 480px) {
   .af-game-stage { gap: 24px; }
   .af-world-image { background-position: 61% center; }
-  .af-lobby-actions, .af-training-grid { gap: 7px; }
+  .af-lobby-actions { gap: 7px; }
   .af-lobby-action { gap: 8px; padding: 9px; }
   .af-lobby-action > svg { width: 22px; height: 22px; }
   .af-lobby-action-arrow { display: none; }
-  .af-training-select-panel { padding: 0 12px 12px; }
-  .af-training-select-heading { margin-inline: -12px; padding-inline: 12px; }
-  .af-training-grid > button { min-height: 112px; padding: 10px; }
-  .af-training-card-copy strong { font-size: 13px; }
 }

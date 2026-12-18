@@ -9,12 +9,10 @@ const COPY = {
   kr: {
     title: '무기 스킨 상점',
     subtitle: '사용할 무기를 선택하세요.',
-    count: `${WEAPON_SKINS.length}종`,
   },
   en: {
     title: 'WEAPON SKIN STORE',
     subtitle: 'Choose your weapon.',
-    count: `${WEAPON_SKINS.length} WEAPONS`,
   },
 }
 
@@ -35,11 +33,8 @@ export default function Shop() {
       <div className="af-store-shade" aria-hidden="true" />
       <section className="af-store-shell" aria-labelledby="store-title">
         <header className="af-store-heading">
-          <div>
-            <h1 id="store-title">{c.title}</h1>
-            <p>{c.subtitle}</p>
-          </div>
-          <span className="af-store-count">{c.count}</span>
+          <h1 id="store-title">{c.title}</h1>
+          <p>{c.subtitle}</p>
         </header>
 
         <section className="af-store-catalog" aria-label={c.title}>

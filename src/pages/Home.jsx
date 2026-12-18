@@ -62,77 +62,74 @@ function TrainingSelectModal({ copy, onClose, onSelect, onSetup }) {
     {
       id: 'skeet',
       title: copy.skeet,
-      time: '60 SEC',
       description: copy.skeetDescription,
     },
     {
       id: 'gridshot',
       title: copy.gridshot,
-      time: '60 SEC',
       description: copy.gridshotDescription,
     },
     {
       id: 'tracking',
       title: copy.tracking,
-      time: '60 SEC',
       description: copy.trackingDescription,
     },
     {
       id: 'smoothTracking',
       title: copy.smoothTracking,
-      time: '60 SEC',
       description: copy.smoothTrackingDescription,
     },
     {
       id: 'switching',
       title: copy.switching,
-      time: '60 SEC',
       description: copy.switchingDescription,
     },
     {
       id: 'staticSwitching',
       title: copy.staticSwitching,
-      time: '60 SEC',
       description: copy.staticSwitchingDescription,
     },
     {
       id: 'dynamicClicking',
       title: copy.dynamicClicking,
-      time: '60 SEC',
       description: copy.dynamicClickingDescription,
     },
     {
       id: 'staticClicking',
       title: copy.staticClicking,
-      time: '60 SEC',
       description: copy.staticClickingDescription,
     },
   ]
 
   return <dialog ref={dialogRef} className="af-training-select" aria-labelledby="training-select-title"
     onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-    <div className="af-training-select-panel">
-      <div className="af-training-select-heading">
+    <header className="af-training-select-heading">
+      <div>
         <h2 id="training-select-title">{copy.trainingSelect}</h2>
-        <div className="af-training-select-actions">
-          <button type="button" className="af-training-setup-button" onClick={onSetup}>{copy.setup}</button>
-          <button type="button" className="af-training-close" aria-label={copy.close} onClick={onClose}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M5 5l14 14M19 5 5 19" />
-            </svg>
-          </button>
-        </div>
+        <p>{copy.round}</p>
       </div>
-      <div className="af-training-grid">
-        {trainings.map((training) => <button key={training.id} type="button" onClick={() => {
-          dialogRef.current.close()
-          onSelect(training.id)
-        }}>
-          <span className="af-training-card-copy"><strong>{training.title}</strong><small>{training.description}</small></span>
-          <span className="af-training-time">{training.time}</span>
-          <span className="af-training-enter" aria-hidden="true">→</span>
-        </button>)}
+      <div className="af-training-select-actions">
+        <button type="button" className="af-training-setup-button" onClick={onSetup}>{copy.setup}</button>
+        <button type="button" className="af-training-close" aria-label={copy.close} onClick={onClose}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M5 5l14 14M19 5 5 19" />
+          </svg>
+        </button>
       </div>
+    </header>
+    <div className="af-training-grid">
+      {trainings.map((training) => <button key={training.id} type="button" onClick={() => {
+        dialogRef.current.close()
+        onSelect(training.id)
+      }}>
+        <span className="af-training-card-copy">
+          <strong>{training.title}</strong>
+          <small>{training.description}</small>
+        </span>
+        <svg className="af-training-enter" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 4 4 4-4 4" />
+        </svg>
+      </button>)}
     </div>
   </dialog>
 }

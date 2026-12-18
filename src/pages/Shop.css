@@ -27,10 +27,6 @@
 }
 
 .af-store-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 24px;
   margin-bottom: 22px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--af-border);
@@ -43,16 +39,6 @@
   letter-spacing: -.055em;
 }
 .af-store-heading p { margin: 9px 0 0; color: var(--af-muted); font-size: 13px; }
-.af-store-count {
-  flex: 0 0 auto;
-  padding: 5px 9px;
-  border: 1px solid var(--af-border);
-  border-radius: var(--af-radius);
-  color: var(--af-muted);
-  background: var(--af-bg);
-  font-size: 11px;
-  font-weight: 700;
-}
 
 .af-store-catalog { min-width: 0; }
 .af-skin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -103,10 +89,9 @@
 }
 @media (max-width: 640px) {
   .af-store-shell { padding: 104px 18px 28px; }
-  .af-store-heading { gap: 12px; margin-bottom: 16px; padding-bottom: 14px; }
+  .af-store-heading { margin-bottom: 16px; padding-bottom: 14px; }
   .af-store-heading h1 { font-size: clamp(30px, 8vw, 40px); letter-spacing: -1.8px; }
   .af-store-heading p { font-size: 12px; }
-  .af-store-count { font-size: 10px; }
   .af-skin-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .af-skin-card { width: 100%; }
   .af-skin-preview { height: 230px; }
